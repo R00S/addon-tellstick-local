@@ -562,6 +562,28 @@ Rules:
   one-entry changelog into the dev-channel repository, so app, GitHub and dev
   channel never disagree.
 
+### Version bumping — continue the fourth digit
+
+The version is `X.Y.Z.W`, written in
+`custom_components/tellstick_local/manifest.json` (that file is the load gate:
+Home Assistant keeps the old code until this version changes) and mirrored in
+`tellsticklive/config.yaml` and
+`tellsticklive/rootfs/usr/share/tellstick_local/manifest.json`.
+
+- **Default for every change — fix, behaviour change or new feature — is
+  `W + 1`.** `3.5.0.0` → `3.5.0.1` → `3.5.0.2`. A feature is **not**
+  a reason to touch `Y` or `Z`.
+- **Never raise `Y` or `Z` on your own initiative.** Promoting a new version
+  line (`3.5.0.x` → `3.5.1.0` or `3.5.x` → `3.6.0.0`) is the maintainer's
+  decision. Do it only when the user asks for that specific version or
+  explicitly approves the promotion. If a request sounds like "this is a
+  feature, bump it", that still means `W + 1`.
+- **Mistake already made once, do not repeat it:** `3.5.0.0` shipped, then a
+  new feature was released as `3.6.0.0`. It should have been `3.5.0.1`.
+- The timeline file follows the first three segments,
+  `docs/<branch>-<A.B.C>.x.md`. Patches in the same line append a section to
+  the existing file; they never create a new one.
+
 ## Migration Notes
 
 Users migrating from the deprecated official add-on should:
