@@ -8,7 +8,7 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
-## 3.4.2.4
+## 3.4.2.5
 
 ### New
 

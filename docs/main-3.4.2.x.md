@@ -1,6 +1,6 @@
 # main — 3.4.2.x timeline
 
-## 3.4.2.4 — TellStick protocols over any radio_frequency transmitter
+## 3.4.2.5 — TellStick protocols over any radio_frequency transmitter
 
 **Branch:** `main` · **Date:** 2026-11-29 · **Type:** new feature
 
