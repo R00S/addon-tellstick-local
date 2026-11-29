@@ -207,6 +207,11 @@ class TellStickRadioFrequency(RadioFrequencyTransmitterEntity):
                 },
             ) from err
 
+        _LOGGER.warning(
+            "LXDIAG rf-out repeat=%s timings=%d(%s..%s) frame=%s",
+            command.repeat_count, len(timings), timings[0], timings[-1],
+            frame.hex(),
+        )
         result = await self._controller.send_raw_command(frame)
         if result not in (0, _ACK_TIMEOUT):
             raise HomeAssistantError(

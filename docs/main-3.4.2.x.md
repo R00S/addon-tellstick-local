@@ -1,5 +1,37 @@
 # main — 3.4.2.x timeline
 
+## 3.4.2.9 — diagnostic: what the RF path finally transmits
+
+**Branch:** `main` · **Date:** 2026-11-29 · **Type:** diagnostics only
+
+A Luxorparts pair added to an entry on the Duo teaches a receiver when its ON
+is pressed; the same pair added to an RF entry controls the receiver once it is
+taught, but its ON does not teach it. Learn is not involved: both presses are
+the ON burst (see "Settled" below). The working hypothesis is a small
+difference in the burst the RF path finally transmits — small enough for a
+paired receiver to accept, large enough for the learn decoder to reject.
+
+The offline round trip is byte-identical, but it compares
+`timings_to_raw_frame(parse_duo_frame(frame))` with `frame`, i.e. the code's own
+two conversions. It never sees what the live chain hands to telldusd. So this
+build logs the frame at each stage, at WARNING level so it lands in
+**Settings → System → Logs** (debug logs are not reachable on the test box):
+
+- `LXDIAG switch …` — the frame `switch._send_luxorparts_raw()` built (same
+  function for the Duo device and the RF device).
+- `LXDIAG rf-in …` — the frame `RfController.send_raw_command()` received and
+  the pulses/repeats it parsed out of it.
+- `LXDIAG rf-out …` — the frame `TellStickRadioFrequency.async_send_command()`
+  rebuilt from the OOK timings and handed to the TellStick.
+
+Pressing ON on the Duo device and on the RF device gives two sets of lines. If
+`rf-out` differs from `switch` / `rf-in`, the conversion is the difference and
+is fixed. If all three match, the frames are identical and the remaining
+variable is outside the frame — then the next step is a send counter, not a
+frame comparison.
+
+Remove the three lines once the comparison is done.
+
 ## 3.4.2.8 — Luxorparts teach frame on RF and Net entries
 
 **Branch:** `main` · **Date:** 2026-11-29 · **Type:** bug fix

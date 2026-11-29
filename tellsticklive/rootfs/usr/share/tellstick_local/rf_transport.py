@@ -233,6 +233,10 @@ class RfController:
         are honoured as repeat hints; the frame's ``S`` bytes are the signal.
         """
         pulses, _pause, repeats = parse_duo_frame(command)
+        _LOGGER.warning(
+            "LXDIAG rf-in tx=%s frame=%s pulses=%d repeats=%d",
+            self.transmitter, command.hex(), len(pulses), repeats,
+        )
         if not pulses:
             if not quiet:
                 _LOGGER.warning("RF %s: empty raw frame refused", self.transmitter)
