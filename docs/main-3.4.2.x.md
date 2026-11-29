@@ -1,5 +1,47 @@
 # main — 3.4.2.x timeline
 
+## 3.4.2.10 — the RF burst was three repeats, not ten
+
+**Branch:** `main` · **Date:** 2026-11-29 · **Type:** bug fix
+
+The 3.4.2.9 diagnostics answered it with measured bytes. Pressing ON on the Duo
+Luxorparts device and on the RF Luxorparts device gave:
+
+```
+LXDIAG switch  uid=luxorparts_selflearning_1_1 ctrl=TellStickController action=on
+  frame=5002 520a 53732327…27192b
+LXDIAG rf-in   frame=5002 520a 53732327…27192b  pulses=50 repeats=10
+LXDIAG rf-out  repeat=10 timings=50(1150..-250) frame=5002 5203 53732327…27192b
+```
+
+Same pause byte, same 50-byte packet — and `R\x03` where the Duo sends
+`R\x0a`. The RF path transmitted three repeats instead of ten.
+
+Why: `TellStickRadioFrequency.__init__` set `self._is_duo` with
+`entry.data.get(CONF_BACKEND) == BACKEND_DUO`, with no default. Every other
+platform reads the backend as `entry.data.get(CONF_BACKEND, BACKEND_DUO)`, so
+an entry created before the backend key existed is a Duo entry everywhere
+except here. This one fell through to `NET_V1_MAX_PULSES = 199`, and
+`timings_to_raw_frame()` then did `repeat = min(repeat, 199 // 50) = 3`.
+
+That is exactly the reported symptom. Three repeats of a correct code switch a
+receiver that already knows the code — so on/off looked perfect, and both
+devices behaved identically. A receiver in learn mode wants the full burst and
+would not learn from three packets, so only the Duo entry taught it.
+
+Fix, two parts:
+
+1. `_is_duo` now defaults the backend to `BACKEND_DUO`, like every other
+   platform.
+2. `timings_to_raw_frame()` no longer trims repeats against `max_pulses`. The
+   frame is `P<pause> R<repeats> S<one packet>+` — the firmware repeats a single
+   packet, so the repeat count costs no payload. Only a packet that does not
+   fit the limit raises. (The Net v1 *inline* repeat path in `net_client.py`,
+   which concatenates packets into `S`, keeps its own trim; that one is real.)
+
+The 3.4.2.9 lines stay at WARNING in this build to confirm `R\x0a` on the box,
+and are removed in 3.4.2.11.
+
 ## 3.4.2.9 — diagnostic: what the RF path finally transmits
 
 **Branch:** `main` · **Date:** 2026-11-29 · **Type:** diagnostics only

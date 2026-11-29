@@ -97,15 +97,29 @@ def test_pause_is_clamped() -> None:
     assert timings_to_raw_frame([240], 1, pause_ms=999)[:2] == b"P\xff"
 
 
-def test_net_v1_repeat_is_trimmed() -> None:
-    """A Net v1 frame trims repeats instead of refusing the whole command."""
-    timings = [100] * 100  # 100 pulses
+def test_net_v1_repeats_are_not_trimmed() -> None:
+    """The payload limit applies to the packet, not to the repeat byte.
+
+    The frame is ``P<pause> R<repeats> S<one packet>+``: the firmware repeats
+    it, so ten repeats cost the same payload as one.  Trimming them here once
+    shortened every frame a radio-frequency transmitter sent through a Net v1
+    entry's 199-pulse budget (Luxorparts 10 → 3), which a paired receiver
+    accepts but a learn decoder does not.
+    """
     frame = timings_to_raw_frame(
-        timings, 10, max_pulses=NET_V1_MAX_PULSES
+        [100] * 100, 10, max_pulses=NET_V1_MAX_PULSES
     )
-    # 199 // 100 == 1 repeat, and the payload still fits.
-    assert frame[2:4] == b"R\x01"
+    assert frame[2:4] == b"R\x0a"
     assert len(_payload(frame)) == 100
+
+
+def test_luxorparts_repeats_survive_the_net_limit() -> None:
+    """The measured Luxorparts case: 50-byte packet, 10 repeats, R stays 10."""
+    frame = timings_to_raw_frame(
+        [390, -350] * 25, 10, max_pulses=NET_V1_MAX_PULSES
+    )
+    assert frame[2:4] == b"R\x0a"
+    assert len(_payload(frame)) == 50
 
 
 def test_net_v1_frame_too_long() -> None:

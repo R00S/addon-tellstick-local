@@ -166,7 +166,11 @@ class TellStickRadioFrequency(RadioFrequencyTransmitterEntity):
         super().__init__()
         self._entry_id = entry.entry_id
         self._controller = controller
-        self._is_duo = entry.data.get(CONF_BACKEND) == BACKEND_DUO
+        # Entries created before the backend key existed are Duo entries, which
+        # is how every other platform reads it.  Without the default this entry
+        # was treated as a Net v1 and its 199-pulse budget silently trimmed the
+        # repeat count of every frame it sent (10 → 3).
+        self._is_duo = entry.data.get(CONF_BACKEND, BACKEND_DUO) == BACKEND_DUO
         # A Duo has no payload ceiling; a Net v1 packet is 199 bytes.
         self._max_pulses = None if self._is_duo else NET_V1_MAX_PULSES
         self._attr_unique_id = f"{entry.entry_id}_rf_transmitter"

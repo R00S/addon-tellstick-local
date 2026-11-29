@@ -1697,9 +1697,9 @@ def timings_to_raw_frame(
             list must alternate, which every ``rf_protocols`` command does.
         repeat_count: Firmware repeats (1-255).
         pause_ms: Pause between repeats in ms (1-255).
-        max_pulses: Optional payload limit (TellStick Net v1 = 199).  Repeats
-            are trimmed to fit; a single frame that is still too long raises
-            ``ValueError``.
+                    max_pulses: Optional payload limit (TellStick Net v1 = 199).  The
+            frame carries one packet and a repeat *byte*, so repeats cost no
+            payload; only a packet that does not fit raises ``ValueError``.
 
     Raises:
         ValueError: no timings, or the frame cannot fit ``max_pulses``.
@@ -1717,7 +1717,7 @@ def timings_to_raw_frame(
             raise ValueError(
                 f"frame of {len(data)} pulses exceeds the {max_pulses} allowed"
             )
-        repeat = min(repeat, max(1, max_pulses // len(data)))
+        # Repeats are a firmware byte, not payload, so they are never trimmed.
 
     # 0 would truncate the IPC chain, so the pause floor is 1 ms.
     pause = min(255, max(1, int(pause_ms)))
