@@ -578,8 +578,17 @@ Home Assistant keeps the old code until this version changes) and mirrored in
   decision. Do it only when the user asks for that specific version or
   explicitly approves the promotion. If a request sounds like "this is a
   feature, bump it", that still means `W + 1`.
+- **A published version anchors the line.** Once `3.6.0.0` has been built
+  (test or stable), the next release is `3.6.0.1`. Never walk back to an older
+  line: the Supervisor reads a lower version as a downgrade and refuses the
+  update, so the running app would never catch up.
 - **Mistake already made once, do not repeat it:** `3.5.0.0` shipped, then a
-  new feature was released as `3.6.0.0`. It should have been `3.5.0.1`.
+  feature raised `Y` without being asked to, as `3.6.0.0`. The error was the
+  unapproved promotion, not the fourth digit — the maintainer kept that line,
+  so the follow-up is `3.6.0.1`. Do not "correct" a published version
+  downwards, and do not raise `Y` again on your own.
+- A planned promotion (`4.0.0.0` after this feature has been tested) is still
+  the maintainer's call: wait until it is asked for.
 - The timeline file follows the first three segments,
   `docs/<branch>-<A.B.C>.x.md`. Patches in the same line append a section to
   the existing file; they never create a new one.
