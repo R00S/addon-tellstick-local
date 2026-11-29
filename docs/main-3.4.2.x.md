@@ -1,5 +1,55 @@
 # main — 3.4.2.x timeline
 
+## 3.4.2.6 — letter houses are letters again, devices on an RF entry add
+
+**Branch:** `main` · **Date:** 2026-11-29 · **Type:** bug fixes
+
+Two regressions found by adding a Proove code-switch device (house C, unit 3).
+
+### 1. The letter house field showed numbers
+
+`0c11d4d` turned every numeric parameter into a slider. For a `letter` field it
+built a `NumberSelector` over `1..len(letters)`, so an arctech code switch asked
+for house `1..16` where telldusd and the encoder expect `A..P`. The submit side
+kept mapping the number back to a letter, which hid the mistake: the device was
+stored correctly, but the form never showed the code the user was choosing.
+
+Every manual add path goes through `async_step_params()`, so all of them were
+affected: by brand, by protocol, raw, native, and both Net variants.
+
+Fix: `_build_params_schema()` renders a `SelectSelector` (dropdown) with the
+letters themselves, defaulting to the first free one. `_letter_param()` accepts
+a letter or, for API clients and old flows, the 1..N number and returns the
+letter, so nothing that already worked changes.
+
+### 2. No device could be added to a radio-frequency entry
+
+`c5fe5cd` taught the platforms to send through `RfController`, but
+`async_step_confirm()` still chose between `BACKEND_NET` and "everything else is
+a Duo". An RF entry fell into the Duo branch and called
+`controller.add_device()`, which `RfController` does not have (it has no
+daemon registry), so the step ended on `teach_failed` and nothing was stored.
+The same device on a Duo entry added fine, which is how the two paths diverge.
+
+Fix: the Net branch now covers `(BACKEND_NET, BACKEND_RF)` — build the
+parameter dict, send the teach frame, store the dict in `device_id_map`. Also,
+a protocol with no teach frame (arctech code switch) no longer logs a warning
+when the pairing signal is "sent"; there is nothing to send, and the device is
+still added.
+
+### Files
+
+- `config_flow.py` — `_letter_param()`, the letter branch of
+  `_build_params_schema()`, the submit mapping, and the confirm-step branch.
+- `rf_transport.py` — `_send()` treats a missing learn frame as a debug note.
+- `strings.json` / `translations/en.json` — the params description says letter
+  houses come from a list.
+- `docs/USER_GUIDE.md` §5.2, `tellsticklive/CHANGELOG.md`.
+
+### Version
+
+3.4.2.5 → **3.4.2.6** in both manifests and `tellsticklive/config.yaml`.
+
 ## 3.4.2.5 — TellStick protocols over any radio_frequency transmitter
 
 **Branch:** `main` · **Date:** 2026-11-29 · **Type:** new feature

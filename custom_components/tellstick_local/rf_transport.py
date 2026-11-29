@@ -268,6 +268,15 @@ class RfController:
 
         encoded = encode_command(protocol, model, house, unit, method, param)
         if encoded is None:
+            if method == "learn":
+                # Protocols such as arctech code switch have no teach frame
+                # (there is nothing to pair), so adding the device still
+                # works and there is nothing to report.
+                _LOGGER.debug(
+                    "RF %s: %s/%s has no learn frame",
+                    self.transmitter, protocol, model,
+                )
+                return -1
             _LOGGER.warning(
                 "RF %s: no encoder for %s/%s %s (house=%s unit=%s)",
                 self.transmitter, protocol, model, method, house, unit,

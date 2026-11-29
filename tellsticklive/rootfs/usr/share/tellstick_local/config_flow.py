@@ -315,25 +315,23 @@ def _build_params_schema(
                 )
             )
         elif ptype == "letter":
+            # A–P is a choice, not a quantity: a number slider here showed
+            # "1..16" where the device expects "A..P", which is how codes got
+            # submitted on the wrong house.  Keep the letters themselves.
             letters = [
                 chr(c) for c in range(ord(spec["min"]), ord(spec["max"]) + 1)
             ]
-            value = _submitted_int(spec)
-            if value is None and name in submitted:
-                # The duplicate warning sends the stored letter back here.
-                letter = str(submitted[name]).strip().upper()
-                if letter in letters:
-                    value = letters.index(letter) + 1
-            if value is None:
-                letter = str(default).strip().upper()
-                value = letters.index(letter) + 1 if letter in letters else 1
+            if name in submitted:
+                value = _letter_param(spec, submitted[name])
+            else:
+                value = str(default).strip().upper()
+            if value not in letters:
+                value = letters[0]
             schema_dict[vol.Required(name, default=value)] = (
-                selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=1,
-                        max=len(letters),
-                        step=1,
-                        mode=selector.NumberSelectorMode.SLIDER,
+                selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=letters,
+                        mode=selector.SelectSelectorMode.DROPDOWN,
                     )
                 )
             )
@@ -367,6 +365,27 @@ def _build_params_schema(
             schema_dict[vol.Required(name, default=default)] = bool
 
     return vol.Schema(schema_dict)
+
+
+def _letter_param(spec: dict, raw: Any) -> str:
+    """Return the letter behind a letter field's submitted value.
+
+    The form offers the letters themselves (A–P for arctech code switch), but
+    older builds and API clients sent the 1-based number the slider used, so
+    that still maps to the same letter.
+    """
+    letters = [
+        chr(c) for c in range(ord(spec["min"]), ord(spec["max"]) + 1)
+    ]
+    text = str(raw).strip().upper()
+    if text in letters:
+        return text
+    try:
+        index = int(float(text))
+    except (TypeError, ValueError):
+        return ""
+    index = max(1, min(len(letters), index))
+    return letters[index - 1]
 
 
 def _luxorparts_params(
@@ -2759,7 +2778,7 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                     name = spec["name"]
                     raw = user_input[name]
                     if spec["type"] == "letter":
-                        params[name] = chr(ord(spec["min"]) + int(float(raw)) - 1)
+                        params[name] = _letter_param(spec, raw)
                     elif spec["type"] in ("int", "slider"):
                         params[name] = str(int(float(raw)))
                     else:
@@ -2885,9 +2904,11 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                 if controller is None:
                     raise RuntimeError("Controller not available")
 
-                if backend == BACKEND_NET:
-                    # Net backend: no device registry.  Build the device dict
-                    # and send the learn/teach RF command directly.
+                if backend in (BACKEND_NET, BACKEND_RF):
+                    # Net/ZNet and radio-frequency backends have no device
+                    # registry: the parameter dict is what every later command
+                    # is encoded from, so it is also what goes in the device
+                    # map.  Build it and send the learn/teach frame directly.
                     device_dict: dict[str, Any] = {
                         CONF_DEVICE_PROTOCOL: self._new_device[CONF_DEVICE_PROTOCOL],
                         CONF_DEVICE_MODEL: self._new_device.get(CONF_DEVICE_MODEL, ""),

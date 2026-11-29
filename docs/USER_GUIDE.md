@@ -204,9 +204,10 @@ need to be taught a code before they respond.
    - **Add by protocol** — pick directly by protocol name (useful if your brand is not listed)
 4. Pick your device type and enter a name, then click **Submit**
 5. Set the house code, unit code and any other numeric parameter with the
-   **sliders**. They start on the **first free code** — the first house/unit
-   combination no device on that protocol uses yet — so a new device never
-   collides with an old one by accident. Click **Submit**
+   **sliders**, and pick letter house codes (A–P) from the **list**. They start
+   on the **first free code** — the first house/unit combination no device on
+   that protocol uses yet — so a new device never collides with an old one by
+   accident. Click **Submit**
 6. If the code you picked is already used by another device, a warning lists
    the device(s) it would also trigger and offers **Change the code** (back to
    the sliders, keeping your values) or **Add it anyway**, which adds a second,
