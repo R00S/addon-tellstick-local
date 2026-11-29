@@ -88,7 +88,9 @@ instance.
 
 ### Version
 
-3.4.2.3 → **3.4.2.4** in both manifests and `tellsticklive/config.yaml`.
+3.4.2.3 → **3.4.2.5** in both manifests and `tellsticklive/config.yaml`.
+The app only copies the integration when the manifest version changes, so a
+fix without a bump never reaches Home Assistant.
 
 ## 3.4.2.3 — version bump for the documentation release
 
