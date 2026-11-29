@@ -195,6 +195,22 @@ automatically by the sensor platform — no device catalog entry needed.
 **Solution Applied**: Removed `mandolyn` from `TX_PROTOCOLS` and
 `PROTOCOL_DEFAULT_MODELS` in `const.py`.
 
+### Issue: Luxorparts "learn" does not behave like ON (it is ON)
+
+**There is no separate Luxorparts learn signal.** The protocol has one packet
+shape (`P\x02 R<10> S<50 bytes>+`) and a receiver in learn mode stores the ON
+code it hears. The "Send learn signal" button sends exactly the ON burst on
+every backend (Duo, Net v1, RF), built by the same
+`luxorparts_build_raw_command()` call the on/off path uses. **All testing uses
+ON as the learning signal.**
+
+Do not investigate a learn-vs-ON difference: it has been measured and ruled out.
+If a receiver learns from one entry but not another while on/off works on both,
+the difference is *when or whether* the burst is sent (see 3.4.2.8: the RF
+add-flow asked for a nonexistent learn frame and transmitted nothing), never the
+signal itself. `luxorparts_learn_commands()` (R=48/50) is dead history — the
+firmware does not transmit at R=50 and nothing calls it.
+
 ## Supported Protocols and Device Catalog
 
 ### Protocol classification (verified from telldus-core source)

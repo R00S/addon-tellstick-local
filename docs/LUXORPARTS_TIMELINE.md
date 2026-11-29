@@ -10,6 +10,31 @@ the `agent conversation` file at the repository root.
 
 ---
 
+## Settled: Luxorparts has no separate "learn" signal
+
+**Learn and ON are the same burst.** This protocol has one packet shape
+(`P\x02 R<10> S<50 bytes>+`) and a receiver in learn mode stores the ON code it
+hears; there is no distinct teach/pair frame to find, and no timing, repeat or
+code difference between the two.
+
+- The "Send learn signal" button sends **exactly the ON burst**, on every
+  backend (Duo, Net v1, RF transmitter).
+- The learn and on/off paths call the same `luxorparts_build_raw_command()` with
+  the same code, so the byte stream a receiver hears is identical.
+- **All testing is done with ON as the learning signal** — on hardware and in
+  this repository's tests.
+
+Do not reopen "learn differs from ON" as a hypothesis. When a receiver refuses
+to learn from one entry while on/off on that entry works, the difference is in
+*when or whether* the burst is sent — never in the signal. Example: 3.4.2.8,
+where the RF add-flow asked the transport for a nonexistent learn frame and
+transmitted nothing at all, while its on/off worked.
+
+> Note: `luxorparts_learn_commands()` (R=48/50) exists only as history. The
+> firmware does not transmit at R=50, and nothing in the integration uses it.
+
+---
+
 ## Summary of hardware test results
 
 | Version | Command format | Encoding | Duo flashes? | User feedback |
@@ -323,6 +348,10 @@ Inter-packet gap:
 - Telldus Live reference: ~2248 µs (no firmware P-prefix pause)
 - Our gap is ~2× Telldus Live's gap. Whether this affects receiver acceptance is unknown.
 
+> **Superseded — settled at the top of this file:** Luxorparts has no separate
+> learn signal. Learn is the ON burst; the learn button sends ON. The R=50
+> command below is history and is not used by the integration.
+
 **Why learn doesn't flash — hypotheses (secondary problem, lower priority):**
 
 The learn command is `P\x02 R\x32 S<50 bytes>+` (56 bytes, R=50). Identical
@@ -435,7 +464,10 @@ R=10 works (on/off), R=50 does not (learn). The firmware likely has a threshold.
 Put the receiver in learn mode, then press ON in HA. The ON signal (10 repeats)
 is sufficient for the receiver to learn the code. This has been verified to work.
 
-Learn via dedicated learn command will be investigated in a future version.
+This is no longer a workaround but the behaviour: Luxorparts has no separate
+learn signal, the learn button sends the ON burst, and every test uses ON as the
+learning signal (see "Settled" at the top of this file). Do not go looking for
+a learn-vs-ON difference again.
 
 ### Next steps (priority order)
 

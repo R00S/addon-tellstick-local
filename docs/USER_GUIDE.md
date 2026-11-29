@@ -226,10 +226,10 @@ need to be taught a code before they respond.
 > button on its device page. Use it to re-pair a receiver without deleting and
 > re-adding the device — put the receiver in learn mode and press the button.
 >
-> **What the pairing signal is:** on a TellStick Duo and on an original TellStick
-> Net (v1) it is a dedicated learn frame. On **TellStick Net v2 / ZNet** (from
-> 3.4.1.2) it is the **normal ON code** — that firmware builds a learn frame
-> poorly, and a self-learning receiver stores the ON code its own remote would
+> **What the pairing signal is:** on the **original TellStick Net (v1)** it is a
+> dedicated learn frame. On **Luxorparts / Cleverio** and on **TellStick Net v2 /
+> ZNet** it is the **normal ON code** — those protocols have no separate pairing
+> signal, and a self-learning receiver stores the ON code its own remote would
 > send anyway. Either way: receiver into learn mode, press **Send learn signal**,
 > then switch the device once from HA.
 
@@ -237,8 +237,9 @@ need to be taught a code before they respond.
 > Works on **TellStick Duo**, verified at a receiver. Add by brand → "Luxorparts —
 > Recorded + confirmed pairs, one slider (beta, Duo + Net v1)" → pick a pair number on
 > the slider. The untested pairs are the separate "Luxorparts — Generated pairs,
-> untested, one slider (experimental, Duo + Net v1)" type. Put the receiver in learn
-> mode, then press Learn.
+> untested, one slider (experimental, Duo + Net v1)" type. There is no separate
+> pairing signal: **Learn sends the ON burst**, so put the receiver in learn mode
+> and press Learn (or switch the device on) — both teach the on code.
 >
 > **TellStick Net (v1):** sends the same pulse trains from v3.4.0.0, but that path is
 > untested. **ZNet / Net v2:** cannot send them at all.

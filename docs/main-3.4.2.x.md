@@ -36,6 +36,20 @@ round trip is byte-for-byte lossless for the Luxorparts ON and OFF frames
 exactly what a Duo would have sent. The receiver's last-send timestamp also
 confirmed that the learn button transmitted.
 
+### Settled: there is no separate learn signal
+
+Luxorparts learn and ON are the same burst — same code, same `P\x02 R<10>
+S<50 bytes>+` packet, same encoder (`luxorparts_build_raw_command()`). A
+receiver in learn mode stores the ON code it hears, and the "Send learn signal"
+button sends exactly that ON burst on Duo, Net v1 and RF. All testing, here and
+on hardware, uses ON as the learning signal.
+
+So when a receiver refuses to learn from one entry while on/off on that same
+entry works, the difference is *when or whether* the burst is sent — not what it
+contains. That is what the bug above was: nothing was transmitted at all. Do not
+reopen the learn-vs-ON signal question; it has been measured, documented and
+ruled out.
+
 ### Version
 
 3.4.2.7 → **3.4.2.8** in both manifests and `tellsticklive/config.yaml`.
