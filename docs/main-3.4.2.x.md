@@ -1,5 +1,31 @@
 # main — 3.4.2.x timeline
 
+## 3.4.2.7 — the model suffix reaches the encoder
+
+**Branch:** `main` · **Date:** 2026-11-29 · **Type:** bug fix
+
+First end-to-end send from a radio-frequency entry, found by switching the
+Proove code-switch device added in 3.4.2.6:
+
+```
+WARNING rf_transport: no encoder for arctech/codeswitch:proove turnon (house=C unit=3)
+```
+
+A stored device keeps the catalog model with its vendor suffix
+(`codeswitch:proove`, `bell:proove`), while `_encode_net_v1_raw()` dispatches on
+the base model (`codeswitch`, `bell`). `TellStickNetController._send_rf()` has
+always stripped the suffix before calling the encoder; `RfController` passed the
+stored string straight through, so every code-switch or bell device was refused.
+
+Fix: `encode_command()` strips the suffix itself, so no transport can forget.
+`encode_raw_pulses()` is untouched (its callers already pass the base model).
+`tests/test_rf_timings.py` gains four golden checks: `codeswitch:proove`,
+`codeswitch:nexa` and `bell:proove` now encode exactly like their base models.
+
+### Version
+
+3.4.2.6 → **3.4.2.7** in both manifests and `tellsticklive/config.yaml`.
+
 ## 3.4.2.6 — letter houses are letters again, devices on an RF entry add
 
 **Branch:** `main` · **Date:** 2026-11-29 · **Type:** bug fixes

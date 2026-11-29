@@ -854,8 +854,16 @@ def encode_command(
 
     Same result the Net v1 path consumes, exposed for transports that also want
     the per-protocol repeat/pause hints (``risingsun`` learn asks for P=5 R=50).
+
+    Stored devices carry the catalog model with its vendor suffix
+    (``codeswitch:proove``), while the encoders dispatch on the base model
+    (``codeswitch``).  The Net path strips it before encoding; doing it here
+    too keeps every transport honest.
     """
-    return _encode_net_v1_raw(protocol, model, house, unit, method_name, param)
+    base_model = str(model or "").split(":")[0]
+    return _encode_net_v1_raw(
+        protocol, base_model, house, unit, method_name, param
+    )
 
 
 def encode_raw_pulses(

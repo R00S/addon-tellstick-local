@@ -121,6 +121,23 @@ def main() -> int:
         pe._s_only(long_frame, max_bytes=199) is None,
     )
 
+    print("\n=== Catalog model suffix (what a stored device carries) ===")
+    for model, protocol in (
+        ("codeswitch:proove", "arctech"),
+        ("codeswitch:nexa", "arctech"),
+        ("bell:proove", "arctech"),
+    ):
+        base = model.split(":")[0]
+        for method in ("turnon", "turnoff"):
+            with_suffix = pe.encode_command(
+                protocol, model, "C", 3, method
+            )
+            without = pe.encode_command(protocol, base, "C", 3, method)
+            report(
+                f"{model} {method} encodes like {base}",
+                with_suffix is not None and with_suffix == without,
+            )
+
     print("\n" + ("=" * 50))
     print("ALL PASSED" if FAILED == 0 else f"{FAILED} FAILED")
     print("=" * 50)
