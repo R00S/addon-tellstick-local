@@ -521,7 +521,14 @@ transmitter as its mirror.
 
 **[→ User Guide §19](docs/USER_GUIDE.md#19-sending-through-an-rf-transmitter-no-tellstick)**
 
-This path transmits only: sensors and remote events still need a TellStick.
+**Receiving is new and experimental.** The same entry can also listen through
+receivers Home Assistant already has: pick them when the entry is added, or
+later under **Configure → RF receivers**. Codes heard on them update the
+devices of that entry, and an arctech code that matches no device is offered as
+a new one. This project's own receiver entity is never used as an input, so a
+send cannot echo back as an event.
+
+**[→ User Guide §21](docs/USER_GUIDE.md#21-hearing-through-an-rf-receiver-no-tellstick)**
 
 ---
 

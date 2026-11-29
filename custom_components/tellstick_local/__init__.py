@@ -55,6 +55,7 @@ from .const import (
     CONF_EVENT_PORT,
     CONF_IGNORED_UIDS,
     CONF_MIRROR_OF,
+    CONF_RF_RECEIVERS,
     CONF_RF_TRANSMITTER,
     CONF_RTL433_SENSORS,
     DEFAULT_AUTOMATIC_ADD,
@@ -76,7 +77,7 @@ from .const import (
     build_device_uid,
     timings_to_raw_frame,
 )
-from .rf_transport import RfController, transmitter_config_entry
+from .rf_transport import RfController, RfReceiverListener, transmitter_config_entry
 try:  # Home Assistant 2026.5+: the radio_frequency consumer API
     from homeassistant.components.radio_frequency import (
         async_send_command as rf_async_send_command,
@@ -1087,6 +1088,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         controller.add_raw_packet_callback(_raw_packet_callback)
 
     controller.start_event_listener()
+
+    # An RF entry owns no radio of its own, so hearing the air means listening
+    # to receivers the user picked from Home Assistant's radio_frequency
+    # platform.  Decoded codes go through the same event path a TellStick uses,
+    # which is why devices, automations and device triggers need no special
+    # case.  Receivers are read live from the entry, so a device added while
+    # the listener runs is matched immediately.
+    if backend == BACKEND_RF:
+        chosen_receivers = entry.options.get(CONF_RF_RECEIVERS)
+        if chosen_receivers is None:
+            chosen_receivers = entry.data.get(CONF_RF_RECEIVERS) or []
+        if chosen_receivers:
+            receiver_listener = RfReceiverListener(
+                hass,
+                chosen_receivers,
+                lambda: entry.options.get(CONF_DEVICES, {}),
+                lambda received: _handle_event(hass, entry, received),
+            )
+            await receiver_listener.async_start()
+            entry.async_on_unload(receiver_listener.async_stop)
+
     if isinstance(controller, TellStickController):
         _reload_when_telldusd_returns(hass, entry, controller)
 

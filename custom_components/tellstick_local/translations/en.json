@@ -153,12 +153,14 @@
       },
       "rf": {
         "title": "Radio frequency transmitter",
-        "description": "Pick the transmitter this entry should send through. Any transmitter Home Assistant lists for 433.92 MHz OOK works: an ESPHome CC1101, a Broadlink RM4 Pro or a third-party proxy. Devices are added exactly as on a TellStick; this integration supplies the protocol.",
+        "description": "Pick the transmitter this entry should send through. Any transmitter Home Assistant lists for 433.92 MHz OOK works: an ESPHome CC1101, a Broadlink RM4 Pro or a third-party proxy. Devices are added exactly as on a TellStick; this integration supplies the protocol. Optionally pick RF receivers: codes heard on them are decoded and update your devices. Receiving is experimental.",
         "data": {
-          "rf_transmitter": "Transmitter"
+          "rf_transmitter": "Transmitter",
+          "rf_receivers": "Receivers"
         },
         "data_description": {
-          "rf_transmitter": "Only transmitters that support 433.92 MHz OOK are listed."
+          "rf_transmitter": "Only transmitters that support 433.92 MHz OOK are listed.",
+          "rf_receivers": "Optional. Only radio_frequency receivers are listed. Leave empty to send only."
         }
       }
     },
@@ -174,7 +176,8 @@
       "device_ignored": "Device ignored. It will no longer appear as discovered. You can un-ignore it from the integration options.",
       "entry_not_found": "TellStick Local integration not found. Please set it up first.",
       "reconfigure_successful": "Connection settings updated. The integration will reconnect using the new hostname.",
-      "no_transmitters": "No radio frequency transmitter found. Add one first — for example an ESPHome device with a CC1101 module — then try again."
+      "no_transmitters": "No radio frequency transmitter found. Add one first — for example an ESPHome device with a CC1101 module — then try again.",
+      "no_receivers": "No RF receivers found. Add a radio_frequency receiver first, or transmit only."
     }
   },
   "options": {
@@ -185,7 +188,8 @@
           "settings": "Settings",
           "manage_device": "Edit a device",
           "remove_devices": "Remove multiple devices",
-          "manage_ignored": "Manage ignored devices"
+          "manage_ignored": "Manage ignored devices",
+          "rf_receivers": "RF receivers"
         },
         "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#5-pairing-devices"
       },
@@ -287,6 +291,16 @@
         "description": "Select devices to un-ignore. Un-ignored devices can be detected again when they send an RF signal.",
         "data": {
           "devices": "Devices to un-ignore"
+        }
+      },
+      "rf_receivers": {
+        "title": "RF receivers",
+        "description": "Choose the radio_frequency receivers this entry should hear through. Codes they receive are decoded and update the devices this entry knows. Receiving is experimental.",
+        "data": {
+          "rf_receivers": "Receivers"
+        },
+        "data_description": {
+          "rf_receivers": "Only radio_frequency receivers are listed."
         }
       }
     },

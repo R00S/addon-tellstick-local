@@ -20,12 +20,14 @@ talking to.
 from __future__ import annotations
 
 import logging
-from typing import Any
+import time
+from typing import Any, Callable
 
 from homeassistant.components import radio_frequency
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 
 try:  # Home Assistant 2026.5+ ships rf-protocols and the radio_frequency domain
     from rf_protocols import ModulationType
@@ -47,11 +49,17 @@ from .const import (
     RF_TRANSMITTER_FREQUENCY,
     RF_TRANSMITTER_REPEATS,
 )
+from .client import RawDeviceEvent
 from .protocol_encoders import encode_command, raw_frame_to_timings
+from .rf_decode import decode_candidates, event_raw, match_devices
 
 _LOGGER = logging.getLogger(__name__)
 
 TRANSMITTER_DOMAIN = "radio_frequency"
+RECEIVER_DEVICE_CLASS = "receiver"
+
+# A receiver may report the band loosely; anything this far off is another band.
+RF_BAND_TOLERANCE_HZ = 2_000_000
 
 
 def transmitter_config_entry(hass: HomeAssistant, entity_id: str) -> str | None:
@@ -295,3 +303,194 @@ class RfController:
             len(frame), repeats,
         )
         return 0
+
+
+async def async_list_receivers(hass: HomeAssistant) -> list[str]:
+    """Return entity IDs of every RF receiver this integration may listen to.
+
+    Like :func:`async_list_transmitters`, nothing here names a provider: it is
+    whatever the ``radio_frequency`` platform has registered with the
+    ``receiver`` device class.  This integration's own receiver entities are
+    left out, because hearing our own transmission back would turn every send
+    into an event.
+    """
+    if not RF_AVAILABLE:
+        return []
+    registry = er.async_get(hass)
+    own_entries = {
+        entry.entry_id for entry in hass.config_entries.async_entries(DOMAIN)
+    }
+    receivers = [
+        entity.entity_id
+        for entity in registry.entities.values()
+        if entity.domain == TRANSMITTER_DOMAIN
+        and entity.original_device_class == RECEIVER_DEVICE_CLASS
+        and entity.config_entry_id not in own_entries
+        and entity.disabled_by is None
+    ]
+    return sorted(receivers)
+
+
+class RfReceiverListener:
+    """Hear codes on the user's ``radio_frequency`` receivers.
+
+    Subscribes exactly like any other consumer (``async_subscribe_receiver``),
+    takes the timings a receiver reports and turns them into the same decoded
+    event a TellStick would have produced, so platforms, automations and
+    device triggers need no special case.
+
+    The receiver set is fixed for the lifetime of one setup; changing it
+    reloads the entry.  A receiver that is not up yet is retried when its
+    state changes, and one that disappears is dropped, because Home Assistant
+    replaces the entity object across a reload and a handle on the old object
+    would hear nothing.
+    """
+
+    #: One press can be reported as several signals; identical events this
+    #: close together are the same physical press.
+    DEDUPE_SECONDS = 0.4
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        receivers: list[str],
+        devices: Callable[[], dict[str, Any]] | dict[str, Any],
+        emit: Callable[[Any], None],
+    ) -> None:
+        """Remember what to listen to and where decoded events go."""
+        self.hass = hass
+        self.receivers = [r for r in receivers or [] if r]
+        self.devices = devices
+        self.emit = emit
+        self._unsubs: dict[str, Callable[[], None]] = {}
+        self._state_unsub: Callable[[], None] | None = None
+        self._last: dict[str, float] = {}
+
+    # -- lifecycle -----------------------------------------------------
+    async def async_start(self) -> None:
+        """Subscribe to every configured receiver that is available now."""
+        for entity_id in list(self.receivers):
+            self._subscribe(entity_id)
+        if self.receivers:
+            self._state_unsub = async_track_state_change_event(
+                self.hass, list(self.receivers), self._async_receiver_state
+            )
+
+    async def async_stop(self) -> None:
+        """Release every subscription."""
+        if self._state_unsub is not None:
+            self._state_unsub()
+            self._state_unsub = None
+        for unsub in list(self._unsubs.values()):
+            try:
+                unsub()
+            except Exception:  # noqa: BLE001 - a provider may already be gone
+                _LOGGER.debug("Error releasing RF receiver subscription", exc_info=True)
+        self._unsubs.clear()
+
+    # -- subscriptions -------------------------------------------------
+    @callback
+    def _async_receiver_state(self, event: Any) -> None:
+        """Retry a receiver that has appeared or come back."""
+        entity_id = (event.data or {}).get("entity_id")
+        if not entity_id or entity_id in self._unsubs:
+            return
+        if self.hass.states.get(entity_id) is None:
+            return
+        self._subscribe(entity_id)
+
+    @callback
+    def _subscribe(self, entity_id: str) -> None:
+        """Subscribe to one receiver, tolerating one that is not ready."""
+        if entity_id in self._unsubs:
+            return
+        try:
+            unsub = radio_frequency.async_subscribe_receiver(
+                self.hass, entity_id, self._handler(entity_id)
+            )
+        except Exception:  # noqa: BLE001 - the platform may not be loaded yet
+            _LOGGER.debug(
+                "Could not subscribe to RF receiver %s yet", entity_id, exc_info=True
+            )
+            return
+        self._unsubs[entity_id] = unsub
+        _LOGGER.debug("Listening on RF receiver %s", entity_id)
+
+    def _handler(self, entity_id: str) -> Callable[[Any], None]:
+        """Return the per-receiver signal callback."""
+
+        @callback
+        def _on_signal(signal: Any) -> None:
+            self._on_signal(entity_id, signal)
+
+        return _on_signal
+
+    # -- decoding ------------------------------------------------------
+    @callback
+    def _on_signal(self, entity_id: str, signal: Any) -> None:
+        """Turn one received signal into zero or more decoded events."""
+        timings = list(getattr(signal, "timings", None) or [])
+        if len(timings) < 8:
+            return
+        if not _on_our_band(signal):
+            return
+
+        events = self._decode(timings)
+        if not events:
+            _LOGGER.debug(
+                "RF receiver %s heard a code this integration cannot decode", entity_id
+            )
+            return
+
+        now = time.monotonic()
+        for raw in events:
+            if now - self._last.get(raw, 0.0) < self.DEDUPE_SECONDS:
+                continue
+            self._last[raw] = now
+            _LOGGER.info("Heard on RF receiver %s: %s", entity_id, raw)
+            self.hass.add_job(self.emit, RawDeviceEvent(raw=raw, controller_id=0))
+        if len(self._last) > 128:
+            cutoff = now - self.DEDUPE_SECONDS
+            self._last = {k: v for k, v in self._last.items() if v >= cutoff}
+
+    def _decode(self, timings: list[int]) -> list[str]:
+        """Return decoded event strings for one received train."""
+        devices = self.devices() if callable(self.devices) else self.devices
+        raws: list[str] = []
+
+        for uid, method, level in match_devices(timings, devices or {}):
+            config = (devices or {}).get(uid, {})
+            raw = event_raw(
+                {
+                    "protocol": config.get("protocol", ""),
+                    "model": config.get("model", ""),
+                    "house": config.get("house", ""),
+                    "unit": config.get("unit", ""),
+                    "method": method,
+                    "level": level,
+                }
+            )
+            # The store key is authoritative: shared codes get a suffix.
+            raws.append(f"_device_uid:{uid};{raw}")
+        if raws:
+            return raws
+
+        candidates = decode_candidates(timings)
+        if not candidates:
+            return []
+        return [event_raw(candidates[0])]
+
+
+def _on_our_band(signal: Any) -> bool:
+    """Return True when a received signal is 433.92 MHz OOK."""
+    frequency = getattr(signal, "frequency", None)
+    if frequency:
+        try:
+            hz = int(frequency)
+        except (TypeError, ValueError):
+            hz = 0
+        if hz and abs(hz - RF_TRANSMITTER_FREQUENCY) > RF_BAND_TOLERANCE_HZ:
+            return False
+    modulation = getattr(signal, "modulation", None)
+    label = str(getattr(modulation, "name", modulation) or "").upper()
+    return not label or "OOK" in label

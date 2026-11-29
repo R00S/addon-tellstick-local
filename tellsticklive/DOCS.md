@@ -520,9 +520,16 @@ The same platform works the other way round: add the integration and pick
 **Radio frequency transmitter** to send this integration's devices through an
 ESPHome CC1101, a Broadlink RM4 Pro or any other transmitter Home Assistant
 lists. Devices are configured exactly as on a TellStick, because the same
-encoders build the signal. This path transmits only — sensor readings and
-remote button presses still need a TellStick. A TellStick entry can also use
-the transmitter as its mirror. See User Guide section 19.
+encoders build the signal. A TellStick entry can also use the transmitter as
+its mirror. See User Guide section 19.
+
+Such an entry can now also **listen** (experimental): the same form offers a
+**Receivers** field, and **Configure → RF receivers** changes it later. Codes
+heard on those receivers update the entry's devices, because they are turned
+into the same events a TellStick produces; a code that matches no device is
+offered as a new one when it is arctech. The integration's own receiver entity
+is never used as an input. Sensor readings still need a TellStick. See User
+Guide section 21.
 
 ## Using the TellStick as an RF receiver (experimental)
 

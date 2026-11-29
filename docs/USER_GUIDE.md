@@ -44,6 +44,7 @@
 18. [TellStick as an RF transmitter (for other integrations)](#18-tellstick-as-an-rf-transmitter-for-other-integrations)
 19. [Sending through an RF transmitter (no TellStick)](#19-sending-through-an-rf-transmitter-no-tellstick)
 20. [TellStick as an RF receiver, experimental](#20-tellstick-as-an-rf-receiver-experimental)
+21. [Hearing through an RF receiver (no TellStick)](#21-hearing-through-an-rf-receiver-no-tellstick)
 
 ---
 
@@ -1133,3 +1134,73 @@ Its state is the UTC timestamp of the last signal it published. Press a remote
 (or switch a device) and the state changes; if it stays empty, the event either
 was not decoded by telldusd or has no encoder here — check the log at debug
 level for `RF receiver`.
+
+---
+
+## 21. Hearing through an RF receiver (no TellStick)
+
+> **Status: experimental (receiving) / beta (sending).** This is the mirror
+> image of section 19: the integration uses a receiver Home Assistant already
+> has, so an entry without a TellStick can *see* codes as well as send them.
+> The receive half has not been exercised on real air yet.
+
+An entry added as **Radio frequency transmitter** owns no radio. Until now that
+meant it could only send. It can now also listen through receivers that other
+integrations expose in the same Radio frequency building block — for example an
+ESPHome CC1101 with a receiver entity, or any other integration that registers
+one.
+
+### Pick receivers
+
+When you add the entry, the form offers a **Receivers** field below the
+transmitter. It is optional: leave it empty and the entry sends only.
+
+To change it later: **Settings → Devices & services → TellStick Local** (the
+entry whose title starts with *TellStick RF*) → **Configure** → **RF receivers**.
+Saving reloads the entry, which reconnects its subscriptions.
+
+Only entities that Home Assistant registers as `radio_frequency` receivers are
+listed, and this project's own receiver entity (section 20) never is: hearing
+our own transmission would turn every send into an event.
+
+### What happens to a received code
+
+1. The timings are compared with every device the entry knows. The comparison
+   uses the encoder that would send that device's command, so it works for
+   every protocol this project can transmit — arctech, comen, sartano,
+   waveman, everflourish, yidong, upm, fuhaote, brateck, risingsun, x10,
+   hasta, ikea and silvanchip. A match updates that device's state exactly as
+   a TellStick event would, and fires the usual `tellstick_local_event`.
+2. If nothing matches, the code is parsed on its own when it is **arctech
+   self-learning** (house, unit and method are inside the frame) or **arctech
+   code switch** (a small, enumerable set). That is offered as a new device,
+   the same press-to-discover flow a TellStick uses.
+3. Any other code is ignored and logged at debug level. A receiver hears far
+   more than this project can name.
+
+Identical codes heard within 0.4 s of each other count as one press, because a
+receiver often reports the repeats of a single press separately.
+
+### Limits to know about
+
+- **433.92 MHz OOK only.** Signals carrying another frequency or modulation
+  are ignored.
+- **Dimmers** are matched against the 16 dim steps the protocol can carry. A
+  level between steps still matches the nearest step the device would send.
+- **The receiver decides everything else:** its sensitivity, its antenna and
+  whether it reports timings at all. This integration only subscribes.
+- **Some protocols are ambiguous on air.** The arctech family shares framing,
+  so a frame from a protocol without a matching device can be offered as an
+  arctech device. Check a discovered device before adding it — the same advice
+  as section 5.1.
+- **No raw capture.** You cannot record an arbitrary remote's pulses for
+  replay; only codes that map to a device or the arctech parser are used.
+- **Requires Home Assistant 2026.5 or later**, and a receiver that is already
+  working. If none is listed, add one first.
+
+### Checking that signals arrive
+
+Enable debug logging for `custom_components.tellstick_local` (section 14) and
+press a remote the entry knows. Each decoded code logs
+`Heard on RF receiver <entity>: …` with the telldus-style event string; codes
+that decode to nothing log `heard a code this integration cannot decode`.

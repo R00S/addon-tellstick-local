@@ -56,6 +56,7 @@ from .const import (
     CONF_EVENT_PORT,
     CONF_IGNORED_UIDS,
     CONF_MIRROR_OF,
+    CONF_RF_RECEIVERS,
     CONF_RF_TRANSMITTER,
     DEFAULT_AUTOMATIC_ADD,
     DEFAULT_COMMAND_PORT,
@@ -93,7 +94,11 @@ from .const import (
     luxorparts_picker_pairs,
     normalize_rf_model,
 )
-from .rf_transport import async_list_transmitters, transmitter_config_entry
+from .rf_transport import (
+    async_list_receivers,
+    async_list_transmitters,
+    transmitter_config_entry,
+)
 from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
@@ -922,6 +927,7 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         transmitters = await async_list_transmitters(self.hass)
         if not transmitters:
             return self.async_abort(reason="no_transmitters")
+        receivers = await async_list_receivers(self.hass)
 
         if user_input is not None:
             transmitter = user_input[CONF_RF_TRANSMITTER]
@@ -933,21 +939,29 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data={
                     CONF_BACKEND: BACKEND_RF,
                     CONF_RF_TRANSMITTER: transmitter,
+                    CONF_RF_RECEIVERS: user_input.get(CONF_RF_RECEIVERS, []),
                 },
                 options={CONF_DEVICES: {}},
             )
 
+        schema: dict[Any, Any] = {
+            vol.Required(CONF_RF_TRANSMITTER, default=transmitters[0]): EntitySelector(
+                EntitySelectorConfig(include_entities=transmitters)
+            ),
+        }
+        # Receiving is optional and experimental: an entry works as a sender
+        # with no receiver at all.
+        if receivers:
+            schema[vol.Optional(CONF_RF_RECEIVERS, default=[])] = EntitySelector(
+                EntitySelectorConfig(
+                    multiple=True,
+                    include_entities=receivers,
+                )
+            )
+
         return self.async_show_form(
             step_id="rf",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_RF_TRANSMITTER, default=transmitters[0]
-                    ): EntitySelector(
-                        EntitySelectorConfig(include_entities=transmitters)
-                    ),
-                }
-            ),
+            data_schema=vol.Schema(schema),
         )
 
     async def async_step_duo(
@@ -1694,6 +1708,8 @@ class TellStickLocalOptionsFlow(config_entries.OptionsFlow):
             menu_options.append("remove_devices")
         if ignored:
             menu_options.append("manage_ignored")
+        if self.config_entry.data.get(CONF_BACKEND) == BACKEND_RF:
+            menu_options.append("rf_receivers")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
 
     async def async_step_settings(
@@ -1718,6 +1734,46 @@ class TellStickLocalOptionsFlow(config_entries.OptionsFlow):
                 {
                     vol.Required(CONF_AUTOMATIC_ADD, default=current_auto): bool,
                     vol.Required(CONF_DETECT_SARTANO, default=current_sartano): bool,
+                }
+            ),
+        )
+
+    async def async_step_rf_receivers(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Pick the radio_frequency receivers this entry should hear through."""
+        current = self.config_entry.options.get(CONF_RF_RECEIVERS)
+        if current is None:
+            current = self.config_entry.data.get(CONF_RF_RECEIVERS, [])
+
+        if user_input is not None:
+            new_options = dict(self.config_entry.options)
+            new_options[CONF_RF_RECEIVERS] = user_input.get(CONF_RF_RECEIVERS, [])
+            result = self.async_create_entry(title="", data=new_options)
+            # Receivers are wired up during setup, so a change needs a reload.
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+            return result
+
+        receivers = await async_list_receivers(self.hass)
+        # Keep a receiver that is configured but not listed right now (provider
+        # not loaded yet) selectable, so saving cannot silently drop it.
+        for entity_id in current:
+            if entity_id not in receivers:
+                receivers.append(entity_id)
+
+        if not receivers:
+            return self.async_abort(reason="no_receivers")
+
+        return self.async_show_form(
+            step_id="rf_receivers",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_RF_RECEIVERS, default=list(current)): EntitySelector(
+                        EntitySelectorConfig(
+                            multiple=True,
+                            include_entities=sorted(receivers),
+                        )
+                    ),
                 }
             ),
         )

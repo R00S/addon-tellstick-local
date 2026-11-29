@@ -47,6 +47,9 @@ BACKEND_NET = "net"   # TellStick Net / ZNet — UDP protocol direct to device
 # sends our protocols *through* that transmitter instead of owning hardware.
 BACKEND_RF = "rf"
 CONF_RF_TRANSMITTER = "rf_transmitter"
+# Receivers this entry should listen to, chosen from Home Assistant's
+# radio_frequency platform.  Empty means the entry only transmits.
+CONF_RF_RECEIVERS = "rf_receivers"
 
 # Transmitters are filtered by these two capabilities: the encoders produce OOK
 # pulse trains and every protocol in the device catalogue is 433.92 MHz.
