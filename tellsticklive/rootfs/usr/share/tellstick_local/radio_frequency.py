@@ -49,6 +49,7 @@ except ImportError:  # Home Assistant older than 2026.5
 
 from .const import (
     BACKEND_DUO,
+    BACKEND_RF,
     CONF_BACKEND,
     CONF_MIRROR_OF,
     DOMAIN,
@@ -84,6 +85,12 @@ async def async_setup_entry(
             "skipping for %s",
             entry.title,
         )
+        return
+
+    if entry.data.get(CONF_BACKEND) == BACKEND_RF:
+        # An RF-backend entry has no TellStick of its own.  It *consumes* a
+        # system transmitter, so it must never register itself as one (that
+        # would let a user pick the entry as its own sender).
         return
 
     if entry.data.get(CONF_MIRROR_OF):

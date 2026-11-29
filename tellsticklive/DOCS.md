@@ -511,6 +511,16 @@ on that path. Very long pulses are split into several chunks; a receiver that
 expects the natural short silence may not answer a much longer one. Requires
 Home Assistant 2026.5 or later.
 
+### Using one without a TellStick
+
+The same platform works the other way round: add the integration and pick
+**Radio frequency transmitter** to send this integration's devices through an
+ESPHome CC1101, a Broadlink RM4 Pro or any other transmitter Home Assistant
+lists. Devices are configured exactly as on a TellStick, because the same
+encoders build the signal. This path transmits only — sensor readings and
+remote button presses still need a TellStick. A TellStick entry can also use
+the transmitter as its mirror. See User Guide section 19.
+
 ---
 
 ## Support

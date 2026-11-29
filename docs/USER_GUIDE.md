@@ -1006,3 +1006,56 @@ transmitter dropdown of any such integration.
   is then refused with a message in the log instead of being half-sent.
 - **Do not add the same physical device twice.** If a device exists both as a
   TellStick device here and through another integration, both will transmit.
+
+---
+
+## 19. Sending through an RF transmitter (no TellStick)
+
+Everything above assumes you own a TellStick. This section is the other way
+round: Home Assistant already has a 433 MHz transmitter — an ESPHome device
+with a CC1101 module, a Broadlink RM4 Pro, or any other integration that
+provides one — and you want this integration's device catalogue and protocols
+to use it.
+
+### When to use it
+
+- You have no TellStick, but you do have an RF transmitter in Home Assistant.
+- You have a TellStick and want a second sender for a part of the house it
+  does not reach. That is the **mirror** case below.
+
+### Add a transmitter entry
+
+1. **Settings → Devices & services → Add integration → TellStick Local.**
+2. Choose **Radio frequency transmitter** instead of Duo or Net.
+3. Pick the transmitter. Only senders that support 433.92 MHz OOK are listed;
+   if the list is empty, add a transmitter first (for example an ESPHome
+   device with a CC1101) and try again.
+4. Add devices exactly as you would on a TellStick: by brand, by protocol, or
+   by pressing the remote. Values (house, unit, code, model) mean the same
+   thing, because the same encoders build the signal.
+
+### Use it as a mirror
+
+When you add the entry, Home Assistant also offers to make it a mirror of an
+existing TellStick. Pick your TellStick there and every command it sends is
+repeated through the transmitter, after the same 0.7 s gap a TellStick mirror
+uses. The mirror adds no devices of its own and receives nothing — it is a
+sender, not a listener.
+
+### Limits to know about
+
+- **Requires Home Assistant 2026.5 or later** and a transmitter that is
+  already working. The integration never talks to the radio itself.
+- **Which protocols work:** everything with an encoder — arctech
+  (self-learning, code switch, bell, dim, learn), comen, everflourish,
+  sartano, yidong, waveman, upm, fuhaote, brateck, risingsun, x10, hasta
+  (both variants), ikea and silvanchip. `kangtai` has no encoder on any
+  backend.
+- **Sensors and remote events do not work.** This path transmits only; it
+  does not consume an RF receiver, so `fineoffset`/`oregon`/`mandolyn`
+  readings and remote button presses need a TellStick.
+- **The transmitter decides the gap between repeats.** We send one frame with
+  a repeat count. A receiver that expects a very specific pause may behave
+  differently than it does on a TellStick.
+- **One physical device, one entry.** If you add the same socket both here and
+  through another integration, both will transmit.

@@ -481,7 +481,20 @@ through your TellStick.
 - 433 MHz only, and requires Home Assistant 2026.5 or later.
 
 Full details, limits and the splitting caveat:
-**[→ User Guide §18](docs/USER_GUIDE.md#18-tellstick-as-an-rf-transmitter-for-other-integrations)**
+**[→ User Guide §18](docs/USER_GUIDE.md#18-tellstick-as-an-rf-transmitter-for-other-integrations)
+
+### The other direction: no TellStick at all
+
+The same platform also lets this integration **use** a transmitter instead of
+providing one. Add the integration, pick **Radio frequency transmitter**, and
+every device in the catalogue is sent through an ESPHome CC1101, a Broadlink
+RM4 Pro or any other sender Home Assistant lists — the same encoders, the same
+house/unit values, no TellStick needed. A TellStick entry can also use such a
+transmitter as its mirror.
+
+**[→ User Guide §19](docs/USER_GUIDE.md#19-sending-through-an-rf-transmitter-no-tellstick)**
+
+This path transmits only: sensors and remote events still need a TellStick.**
 
 ---
 

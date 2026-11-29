@@ -40,6 +40,7 @@ from .client import (
 from .const import (
     BACKEND_DUO,
     BACKEND_NET,
+    BACKEND_RF,
     CONF_AUTOMATIC_ADD,
     CONF_BACKEND,
     CONF_COMMAND_PORT,
@@ -54,6 +55,7 @@ from .const import (
     CONF_EVENT_PORT,
     CONF_IGNORED_UIDS,
     CONF_MIRROR_OF,
+    CONF_RF_TRANSMITTER,
     CONF_RTL433_SENSORS,
     DEFAULT_AUTOMATIC_ADD,
     DEFAULT_DETECT_SARTANO,
@@ -74,6 +76,7 @@ from .const import (
     build_device_uid,
     timings_to_raw_frame,
 )
+from .rf_transport import RfController
 try:  # Home Assistant 2026.5+: the radio_frequency consumer API
     from homeassistant.components.radio_frequency import (
         async_send_command as rf_async_send_command,
@@ -559,7 +562,7 @@ async def _register_mirror_devices(
         unit = device_cfg.get(CONF_DEVICE_UNIT, "")
         name = device_cfg.get(CONF_DEVICE_NAME, device_uid)
 
-        if mirror_backend == BACKEND_NET:
+        if mirror_backend in (BACKEND_NET, BACKEND_RF):
             # Net/ZNet mirror: store param dict (no telldusd registration)
             mirror_device_id_map[device_uid] = {
                 CONF_DEVICE_PROTOCOL: protocol,
@@ -863,7 +866,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _clear_orphaned_tombstones(hass, entry)
 
     backend = entry.data.get(CONF_BACKEND, BACKEND_DUO)
-    host = entry.data[CONF_HOST]
+    # An RF-backend entry has no host of its own (the transmitter is an entity).
+    host = entry.data.get(CONF_HOST, "")
     mirror_of = entry.data.get(CONF_MIRROR_OF)
 
     # --- One-time title migration ---
@@ -871,7 +875,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # "TellStick Net (host)").  Migrate to hub-specific titles so users can
     # immediately tell which entry controls which hardware, especially important
     # when both a Duo and a Net/ZNet are configured simultaneously.
-    if not mirror_of:
+    if not mirror_of and backend in (BACKEND_DUO, BACKEND_NET):
         _migrate_entry_title(hass, entry, backend, host)
 
     if backend == BACKEND_NET:
@@ -906,6 +910,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 CONF_DEVICE_ENCODING: device_cfg.get(CONF_DEVICE_ENCODING, ""),
             }
         # Net does not use _import_app_configured_devices
+        do_app_import = False
+
+    elif backend == BACKEND_RF:
+        # --- Radio frequency transmitter backend ---
+        # No hardware of our own: every command is encoded and sent through a
+        # transmitter the user picked from Home Assistant's radio_frequency
+        # platform.  device_id_map holds parameter dicts, exactly like the Net
+        # backend, so the platforms need no special case.
+        device_id_map = {}
+        stored_devices = entry.options.get(CONF_DEVICES, {})
+        for device_uid, device_cfg in stored_devices.items():
+            if device_uid.startswith("sensor_") or device_uid.startswith("rtl433_"):
+                continue
+            device_id_map[device_uid] = {
+                CONF_DEVICE_PROTOCOL: device_cfg.get(CONF_DEVICE_PROTOCOL, ""),
+                CONF_DEVICE_MODEL: device_cfg.get(CONF_DEVICE_MODEL, ""),
+                CONF_DEVICE_HOUSE: device_cfg.get(CONF_DEVICE_HOUSE, ""),
+                CONF_DEVICE_UNIT: device_cfg.get(CONF_DEVICE_UNIT, ""),
+                CONF_DEVICE_ENCODING: device_cfg.get(CONF_DEVICE_ENCODING, ""),
+            }
+        controller = RfController(
+            hass,
+            entry.data.get(CONF_RF_TRANSMITTER, ""),
+            entry.title,
+        )
         do_app_import = False
 
     else:

@@ -40,6 +40,7 @@ from .tuya_curtain import BRAND_CATALOG_LABEL, PROTOCOL_CATALOG_LABEL
 from .const import (
     BACKEND_DUO,
     BACKEND_NET,
+    BACKEND_RF,
     CONF_AUTOMATIC_ADD,
     CONF_BACKEND,
     CONF_COMMAND_PORT,
@@ -55,6 +56,7 @@ from .const import (
     CONF_EVENT_PORT,
     CONF_IGNORED_UIDS,
     CONF_MIRROR_OF,
+    CONF_RF_TRANSMITTER,
     DEFAULT_AUTOMATIC_ADD,
     DEFAULT_COMMAND_PORT,
     DEFAULT_DETECT_SARTANO,
@@ -90,6 +92,11 @@ from .const import (
     luxorparts_generate_codes,
     luxorparts_picker_pairs,
     normalize_rf_model,
+)
+from .rf_transport import async_list_transmitters
+from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
 )
 
 SUBENTRY_TYPE_DEVICE = "device"
@@ -614,6 +621,9 @@ def _is_hub_entry(entry: ConfigEntry) -> bool:
     "add as mirror" picker and the "move device" target list offered the
     user's devices as if they were TellSticks.
     """
+    if entry.data.get(CONF_BACKEND) == BACKEND_RF:
+        # An RF entry has no host; the transmitter entity is its hardware.
+        return bool(entry.data.get(CONF_RF_TRANSMITTER))
     return bool(entry.data.get(CONF_HOST))
 
 
@@ -856,7 +866,47 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Show backend type selection (TellStick Duo vs Net/ZNet)."""
         return self.async_show_menu(
             step_id="user",
-            menu_options=["duo", "net"],
+            menu_options=["duo", "net", "rf"],
+        )
+
+    async def async_step_rf(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Set up an entry that sends through a system RF transmitter.
+
+        The list comes from Home Assistant's radio_frequency platform, so any
+        provider works: ESPHome, Broadlink, a third-party proxy, or something
+        written later.  Nothing here names a provider.
+        """
+        transmitters = await async_list_transmitters(self.hass)
+        if not transmitters:
+            return self.async_abort(reason="no_transmitters")
+
+        if user_input is not None:
+            transmitter = user_input[CONF_RF_TRANSMITTER]
+            await self.async_set_unique_id(f"rf:{transmitter}")
+            self._abort_if_unique_id_configured()
+            label = transmitter.split(".", 1)[-1].replace("_", " ")
+            return await self._async_create_or_mirror(
+                title=f"TellStick RF ({label})",
+                data={
+                    CONF_BACKEND: BACKEND_RF,
+                    CONF_RF_TRANSMITTER: transmitter,
+                },
+                options={CONF_DEVICES: {}},
+            )
+
+        return self.async_show_form(
+            step_id="rf",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_RF_TRANSMITTER, default=transmitters[0]
+                    ): EntitySelector(
+                        EntitySelectorConfig(include_entities=transmitters)
+                    ),
+                }
+            ),
         )
 
     async def async_step_duo(

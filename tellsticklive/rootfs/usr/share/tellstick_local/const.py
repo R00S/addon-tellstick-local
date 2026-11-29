@@ -42,6 +42,18 @@ ISSUE_DEV_CHANNEL = "dev_channel"
 CONF_BACKEND = "backend"
 BACKEND_DUO = "duo"   # TellStick Duo — TCP via socat bridges to telldusd
 BACKEND_NET = "net"   # TellStick Net / ZNet — UDP protocol direct to device
+# Any radio_frequency transmitter Home Assistant knows about (ESPHome CC1101,
+# Broadlink RM4 Pro, a third-party proxy, or one written later).  This backend
+# sends our protocols *through* that transmitter instead of owning hardware.
+BACKEND_RF = "rf"
+CONF_RF_TRANSMITTER = "rf_transmitter"
+
+# Transmitters are filtered by these two capabilities: the encoders produce OOK
+# pulse trains and every protocol in the device catalogue is 433.92 MHz.
+RF_TRANSMITTER_FREQUENCY = 433_920_000
+# Default repeat count when the encoder does not ask for a specific one
+# (telldus-core's ProtocolNexa repeats a frame ten times).
+RF_TRANSMITTER_REPEATS = 10
 
 # Net/ZNet UDP ports
 NET_DISCOVERY_PORT = 30303    # broadcast "D" → device replies with IP/MAC/firmware

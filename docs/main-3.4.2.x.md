@@ -1,5 +1,83 @@
 # main — 3.4.2.x timeline
 
+## 3.4.2.4 — TellStick protocols over any radio_frequency transmitter
+
+**Branch:** `main` · **Date:** 2026-11-29 · **Type:** new feature
+
+Until now the integration was only a *provider* on Home Assistant's
+`radio_frequency` building block (3.4.2.0): a Duo or Net v1 could send for
+other integrations. This release adds the other direction — the integration
+becomes a **consumer**, so its own device catalogue and protocols work for
+users who own no TellStick at all, through an ESPHome CC1101, a Broadlink
+RM4 Pro or any transmitter added later.
+
+### Why this is small
+
+The work was already done. `net_client.py` has carried raw pulse-train
+encoders for every TX protocol since 3.4.0.0 (the Net v1 firmware only speaks
+arctech natively, so everything else had to be built as pulses). This release
+re-aims them at a new transport instead of writing new protocol code.
+
+### Files
+
+- `protocol_encoders.py` (new) — encoders and the arctech/everflourish
+  constants moved verbatim out of `net_client.py`, plus
+  `raw_frame_to_timings()`, `encode_raw_pulses()` and `encode_command()`.
+  No Home Assistant imports: it is testable with plain Python.
+- `net_client.py` — keeps a re-export so the Net path and both test suites
+  keep their import sites; behaviour unchanged (all 21 golden frames match).
+- `rf_transport.py` (new) — `async_list_transmitters()`,
+  `async_send_pulses()`, `parse_duo_frame()` and `RfController`. The only
+  module that imports `homeassistant.components.radio_frequency`.
+- `const.py` — `BACKEND_RF`, `CONF_RF_TRANSMITTER`,
+  `RF_TRANSMITTER_FREQUENCY = 433_920_000`, `RF_TRANSMITTER_REPEATS = 10`.
+- `config_flow.py` — third menu option `rf`, a transmitter picker, and
+  `_is_hub_entry()` accepts an RF entry (it has no host).
+- `__init__.py` — an `elif backend == BACKEND_RF` branch that builds the
+  controller and a parameter `device_id_map`; `_register_mirror_devices()`
+  treats an RF mirror like a Net mirror (parameter dicts, no telldusd).
+- `radio_frequency.py` — an RF-backend entry **returns early**, so it never
+  registers itself as a transmitter (no self-send loop).
+- `strings.json` / `translations/en.json` — menu option, `rf` step,
+  `no_transmitters` abort.
+- `tests/test_rf_timings.py` (new) — 21 golden frames, frame↔timings
+  round trip, and the transport-limit split (`_s_only` caps only when the
+  caller passes a limit).
+
+### Decisions
+
+- **The 199-byte limit moved to the transport.** `_s_only()` no longer
+  refuses long frames by default; that number is `sendPacket[200]` in the Net
+  v1 firmware, not a property of a protocol. Other transmitters have other
+  (or no) limits and the platform exposes no way to query them, so the RF path
+  sends and lets the provider raise its own error.
+- **Provider-agnostic by construction.** Discovery uses
+  `async_get_transmitters(433_920_000, OOK)` and sending uses
+  `async_send_command`; no provider module is imported and no entity class is
+  inspected. An RFXtrx provider (drawn but not implemented upstream), a
+  HackRF proxy or a future integration all work with no change here.
+- **`RfController` is duck-typed on purpose.** Platforms call
+  `controller.turn_on(device_id)` with the dict from `device_id_map`, exactly
+  as on the Net backend, so `switch.py`, `light.py`, `cover.py` and
+  `button.py` were not touched. Luxorparts, Generic RF replay and the curtain
+  motor work through `send_raw_command()`, which parses the Duo wire form.
+- **Repeats are a hint, the gap is the provider's.** `R` from the encoder
+  becomes `repeat_count`; we do not model inter-packet pause behaviour per
+  provider, because the Luxorparts measurement showed how receiver-specific
+  that is.
+
+### Not verified in the sandbox
+
+No Home Assistant here (2026.11.3 requires Python 3.14.2, this sandbox has
+3.12), so the HA-importing suites were not run locally. Local
+checks were `py_compile` on every module, `pyflakes` on the changed files and
+`tests/test_rf_timings.py`. The device-side check follows on the test
+instance.
+
+### Version
+
+3.4.2.3 → **3.4.2.4** in both manifests and `tellsticklive/config.yaml`.
+
 ## 3.4.2.3 — version bump for the documentation release
 
 **Branch:** `main` · **Date:** 2026-11-27 · **Type:** release housekeeping
