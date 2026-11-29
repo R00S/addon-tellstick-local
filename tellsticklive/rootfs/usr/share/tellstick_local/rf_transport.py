@@ -54,6 +54,14 @@ _LOGGER = logging.getLogger(__name__)
 TRANSMITTER_DOMAIN = "radio_frequency"
 
 
+def transmitter_config_entry(hass: HomeAssistant, entity_id: str) -> str | None:
+    """Return the config entry that provides *entity_id*, if it still exists."""
+    if not entity_id:
+        return None
+    registry_entry = er.async_get(hass).async_get(entity_id)
+    return registry_entry.config_entry_id if registry_entry else None
+
+
 async def async_list_transmitters(hass: HomeAssistant) -> list[str]:
     """Return entity IDs of every RF transmitter that can reach 433.92 MHz OOK.
 

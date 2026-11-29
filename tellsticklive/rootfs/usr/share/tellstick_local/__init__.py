@@ -76,7 +76,7 @@ from .const import (
     build_device_uid,
     timings_to_raw_frame,
 )
-from .rf_transport import RfController
+from .rf_transport import RfController, transmitter_config_entry
 try:  # Home Assistant 2026.5+: the radio_frequency consumer API
     from homeassistant.components.radio_frequency import (
         async_send_command as rf_async_send_command,
@@ -664,6 +664,21 @@ async def _setup_mirror_entry(
         _LOGGER.error(
             "Mirror entry %s references primary %s which does not exist",
             entry.entry_id, mirror_of,
+        )
+        return False
+
+    # The radio_frequency provider mirrors every frame it transmits, so a
+    # mirror that sends through the very entry it mirrors would get its own
+    # frame back and repeat it forever.  Refuse that combination.
+    if backend == BACKEND_RF and transmitter_config_entry(
+        hass, entry.data.get(CONF_RF_TRANSMITTER, "")
+    ) == primary_entry.entry_id:
+        _LOGGER.error(
+            "Mirror %s sends through the transmitter of %s, which it mirrors; "
+            "that would repeat the same frame forever. Remove the mirror and "
+            "add the transmitter as a standalone entry instead.",
+            entry.title,
+            primary_entry.title,
         )
         return False
 

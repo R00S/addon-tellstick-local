@@ -93,7 +93,7 @@ from .const import (
     luxorparts_picker_pairs,
     normalize_rf_model,
 )
-from .rf_transport import async_list_transmitters
+from .rf_transport import async_list_transmitters, transmitter_config_entry
 from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
@@ -689,6 +689,10 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Ask if this TellStick should be a mirror/range extender."""
         if user_input is not None:
             mirror_of = user_input.get(CONF_MIRROR_OF, "")
+            if mirror_of and self._mirror_would_loop(mirror_of):
+                return self._async_show_mirror_form(
+                    errors={"mirror_of": "self_provided_transmitter"}
+                )
             if mirror_of:
                 # Set up as mirror — store mirror_of in entry data
                 self._pending_data[CONF_MIRROR_OF] = mirror_of
@@ -706,6 +710,23 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 options=self._pending_options,
             )
 
+        return self._async_show_mirror_form()
+
+    def _mirror_would_loop(self, mirror_of: str) -> bool:
+        """True when this RF entry would send through the entry it mirrors.
+
+        The radio_frequency provider transmits and mirrors every frame, so a
+        mirror on the primary's own transmitter would keep feeding itself.
+        """
+        if self._pending_data.get(CONF_BACKEND) != BACKEND_RF:
+            return False
+        transmitter = self._pending_data.get(CONF_RF_TRANSMITTER, "")
+        return transmitter_config_entry(self.hass, transmitter) == mirror_of
+
+    def _async_show_mirror_form(
+        self, errors: dict[str, str] | None = None
+    ) -> FlowResult:
+        """Render the mirror picker, optionally with an error."""
         primaries = self._get_existing_primary_entries()
         mirror_options: dict[str, str] = {"": "— No, set up as standalone —"}
         for entry in primaries:
@@ -719,6 +740,7 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ),
                 }
             ),
+            errors=errors,
         )
 
     async def async_step_hassio(

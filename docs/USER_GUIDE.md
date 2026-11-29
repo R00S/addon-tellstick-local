@@ -1059,3 +1059,7 @@ sender, not a listener.
   differently than it does on a TellStick.
 - **One physical device, one entry.** If you add the same socket both here and
   through another integration, both will transmit.
+- **A transmitter cannot mirror the entry that provides it.** If the sender you
+  pick belongs to the TellStick entry you want to mirror, setup refuses it:
+  the command would come straight back and repeat on the same hardware. Set it
+  up as a standalone entry instead, or pick a different entry to mirror.

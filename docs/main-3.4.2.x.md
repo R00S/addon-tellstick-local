@@ -66,6 +66,18 @@ re-aims them at a new transport instead of writing new protocol code.
   provider, because the Luxorparts measurement showed how receiver-specific
   that is.
 
+### One loop the live test found
+
+An RF mirror pointing at a transmitter that the *mirrored entry itself*
+provides feeds back: the entity sends → the mirror sends through the platform
+→ the provider transmits and mirrors that frame → the mirror sends again,
+forever. The guard is the relationship, not the hardware: `RfController` may
+keep pointing at our own transmitter (an RF entry with devices of its own,
+or a mirror of a *different* entry), and third-party transmitters mirror
+freely, because their providers do not mirror anything back. Only the
+self-mirror is refused — in `async_step_mirror_setup` with an error, and
+again in `_setup_mirror_entry()` for entries that already exist.
+
 ### Not verified in the sandbox
 
 No Home Assistant here (2026.11.3 requires Python 3.14.2, this sandbox has

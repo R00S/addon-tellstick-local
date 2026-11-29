@@ -20,6 +20,9 @@ Newest first. The newest `## ` heading matches the version in
   exactly as before; this integration still supplies the protocol.
 - A TellStick entry can use such a transmitter as its mirror, so one
   extra sender covers a part of the house your TellStick does not reach.
+  The transmitter must not be the one the mirrored entry provides itself:
+  that would repeat the same command on the same hardware in a loop, so
+  the setup asks you to choose another entry or set it up standalone.
 
 ### After updating
 
