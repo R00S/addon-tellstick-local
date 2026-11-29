@@ -27,6 +27,14 @@ pe = importlib.util.module_from_spec(spec)
 sys.modules["protocol_encoders"] = pe
 spec.loader.exec_module(pe)
 
+# const.py is HA-free too; used for the Luxorparts frame round trip below.
+CONST_MODULE = ROOT / "custom_components/tellstick_local/const.py"
+cspec = importlib.util.spec_from_file_location("tl_const", CONST_MODULE)
+assert cspec and cspec.loader
+const = importlib.util.module_from_spec(cspec)
+sys.modules["tl_const"] = const
+cspec.loader.exec_module(const)
+
 FAILED = 0
 
 
@@ -137,6 +145,41 @@ def main() -> int:
                 f"{model} {method} encodes like {base}",
                 with_suffix is not None and with_suffix == without,
             )
+
+    print("\n=== A built frame survives the radio_frequency round trip ===")
+    # RfController.send_raw_command() parses P/R/S, turns the S payload into
+    # OOK timings, and TellStickRadioFrequency.async_send_command() rebuilds a
+    # Duo frame from them.  For protocols this integration builds itself
+    # (Luxorparts) that round trip has to be lossless: the receiver must hear
+    # exactly the frame a Duo would have sent.  It is — pause, repeats and
+    # every pulse byte are unchanged.
+    def _parse_duo_frame(command: bytes) -> tuple[bytes, int, int]:
+        pause, repeats, index = 2, 10, 0
+        while index + 1 < len(command) and command[index:index + 1] in (b"P", b"R"):
+            if command[index:index + 1] == b"P":
+                pause = command[index + 1]
+            else:
+                repeats = command[index + 1]
+            index += 2
+        rest = command[index:]
+        if rest.startswith(b"S"):
+            rest = rest[1:]
+        if rest.endswith(b"+"):
+            rest = rest[:-1]
+        return rest, pause, repeats
+
+    codes = const.luxorparts_generate_codes(1, 1)
+    for action in ("on", "off"):
+        for variant in ("lx_live", ""):
+            duo_frame = const.luxorparts_build_raw_command(codes[action], variant)
+            pulses, pause, repeats = _parse_duo_frame(duo_frame)
+            timings = pe.raw_frame_to_timings(pulses)
+            rf_frame = const.timings_to_raw_frame(timings, repeats)
+            label = f"luxorparts {action} ({variant or 'default'})"
+            report(f"{label}: S payload unchanged", rf_frame[5:-1] == pulses)
+            report(f"{label}: pause and repeats unchanged",
+                   rf_frame[1] == pause and rf_frame[3] == repeats)
+            report(f"{label}: frame byte-identical", rf_frame == duo_frame)
 
     print("\n" + ("=" * 50))
     print("ALL PASSED" if FAILED == 0 else f"{FAILED} FAILED")

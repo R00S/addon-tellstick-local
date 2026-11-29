@@ -1,5 +1,45 @@
 # main — 3.4.2.x timeline
 
+## 3.4.2.8 — Luxorparts teach frame on RF and Net entries
+
+**Branch:** `main` · **Date:** 2026-11-29 · **Type:** bug fix
+
+Reported as "teaching works on the Duo, not on the RF entry" for the same
+Luxorparts pair that controls fine on both.
+
+The confirm step chose its teach strategy with this order:
+
+1. `backend in (BACKEND_NET, BACKEND_RF)` → build a parameter dict and call
+   `controller.learn(dict)`
+2. `protocol == "luxorparts"` → send the ON burst as the teach frame
+
+Luxorparts has no protocol stack anywhere, so the second branch was the only
+correct one — but 3.4.2.6/3.4.2.7 put RF into the first, which asked the
+transport for a learn frame that does not exist (`encode_command()` has no
+`luxorparts` entry, and `RfController._send()` returns -1 quietly for a missing
+learn frame). The device was added, on/off worked (it uses the ON burst the
+receiver already knew), and nothing was ever transmitted for the teach. The Duo
+entry was fine because it always reached branch 2.
+
+Fix: the Luxorparts branch runs first, before the backend split, so every
+backend that can send raw pulses (Duo, Net v1, RF) transmits the same ON burst
+the on/off path uses.
+
+### The signal itself is identical — checked, not assumed
+
+The worry was that the RF route sends a slightly different ON burst than the
+Duo. It cannot: `RfController.send_raw_command()` parses `P/R/S`, turns the `S`
+payload into OOK timings, and `TellStickRadioFrequency.async_send_command()`
+rebuilds a Duo frame from them. `tests/test_rf_timings.py` now asserts that this
+round trip is byte-for-byte lossless for the Luxorparts ON and OFF frames
+(pause byte, repeat byte and all 50 pulse bytes unchanged), so a receiver hears
+exactly what a Duo would have sent. The receiver's last-send timestamp also
+confirmed that the learn button transmitted.
+
+### Version
+
+3.4.2.7 → **3.4.2.8** in both manifests and `tellsticklive/config.yaml`.
+
 ## 3.4.2.7 — the model suffix reaches the encoder
 
 **Branch:** `main` · **Date:** 2026-11-29 · **Type:** bug fix

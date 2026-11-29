@@ -2904,25 +2904,14 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                 if controller is None:
                     raise RuntimeError("Controller not available")
 
-                if backend in (BACKEND_NET, BACKEND_RF):
-                    # Net/ZNet and radio-frequency backends have no device
-                    # registry: the parameter dict is what every later command
-                    # is encoded from, so it is also what goes in the device
-                    # map.  Build it and send the learn/teach frame directly.
-                    device_dict: dict[str, Any] = {
-                        CONF_DEVICE_PROTOCOL: self._new_device[CONF_DEVICE_PROTOCOL],
-                        CONF_DEVICE_MODEL: self._new_device.get(CONF_DEVICE_MODEL, ""),
-                        CONF_DEVICE_HOUSE: self._new_device.get(CONF_DEVICE_HOUSE, ""),
-                        CONF_DEVICE_UNIT: self._new_device.get(CONF_DEVICE_UNIT, ""),
-                        CONF_DEVICE_ENCODING: self._new_device.get(CONF_DEVICE_ENCODING, ""),
-                    }
-                    await controller.learn(device_dict)
-                    device_id_map_entry: Any = device_dict
-                elif self._new_device.get(CONF_DEVICE_PROTOCOL) == "luxorparts":
-                    # Luxorparts on Duo: bypass telldusd (it doesn't know
-                    # this protocol).  Store a device dict like Net backend
-                    # and send ON command via raw as the "learn" signal
-                    # (actual LEARN doesn't work — Duo doesn't flash).
+                if self._new_device.get(CONF_DEVICE_PROTOCOL) == "luxorparts":
+                    # Luxorparts has no protocol stack anywhere: telldusd does
+                    # not know it and the encoders have no frame for it, so it
+                    # must be handled before the backend split.  Its receivers
+                    # learn from the ON code itself, so that burst is the teach
+                    # signal.  This has to run on every backend, otherwise an
+                    # RF/Net entry asks its transport for a learn frame that
+                    # does not exist and nothing is transmitted.
                     lx_dict: dict[str, Any] = {
                         CONF_DEVICE_PROTOCOL: "luxorparts",
                         CONF_DEVICE_MODEL: self._new_device.get(CONF_DEVICE_MODEL, ""),
@@ -2943,6 +2932,20 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                     except Exception:  # noqa: BLE001
                         _LOGGER.warning("LX learn-via-on failed, device still added")
                     device_id_map_entry = lx_dict
+                elif backend in (BACKEND_NET, BACKEND_RF):
+                    # Net/ZNet and radio-frequency backends have no device
+                    # registry: the parameter dict is what every later command
+                    # is encoded from, so it is also what goes in the device
+                    # map.  Build it and send the learn/teach frame directly.
+                    device_dict: dict[str, Any] = {
+                        CONF_DEVICE_PROTOCOL: self._new_device[CONF_DEVICE_PROTOCOL],
+                        CONF_DEVICE_MODEL: self._new_device.get(CONF_DEVICE_MODEL, ""),
+                        CONF_DEVICE_HOUSE: self._new_device.get(CONF_DEVICE_HOUSE, ""),
+                        CONF_DEVICE_UNIT: self._new_device.get(CONF_DEVICE_UNIT, ""),
+                        CONF_DEVICE_ENCODING: self._new_device.get(CONF_DEVICE_ENCODING, ""),
+                    }
+                    await controller.learn(device_dict)
+                    device_id_map_entry: Any = device_dict
                 else:
                     # Duo backend: register with telldusd, then send LEARN.
                     params = dict(self._new_device.get("params", {}))
