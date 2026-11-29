@@ -496,7 +496,10 @@ decoder is missing or the deduplication window is suppressing repeated signals.
 
 ---
 
-## Using the TellStick as an RF transmitter
+## Using the TellStick as an RF transmitter (beta)
+
+> **Status: beta.** Measured on real hardware, but newer than the TellStick
+> paths and tried with only a few consumer integrations.
 
 Home Assistant 2026.5 added **Radio frequency** as a building block: one
 integration owns the transmitter hardware, and device integrations send their
@@ -520,6 +523,23 @@ lists. Devices are configured exactly as on a TellStick, because the same
 encoders build the signal. This path transmits only — sensor readings and
 remote button presses still need a TellStick. A TellStick entry can also use
 the transmitter as its mirror. See User Guide section 19.
+
+## Using the TellStick as an RF receiver (experimental)
+
+> **Status: experimental.** Nothing in this project uses it yet, and no
+> consumer integration has been tried with it.
+
+The same Radio frequency building block has a receiver half. Every TellStick
+entry now appears there as an **RF receiver (experimental)** entity, so another
+integration can subscribe to the codes your TellStick hears.
+
+A TellStick does not hand out raw captures: the daemon and the Net firmware
+deliver an event that is already decoded (protocol, model, house, unit,
+method). The receiver re-encodes that event with this project's own encoder and
+publishes those timings, so they describe the code rather than the air, and a
+protocol without an encoder is not published at all. Net v2 / ZNet appear as
+receivers even though they cannot send raw frames. Requires Home Assistant
+2026.5 or later. See User Guide section 20.
 
 ---
 

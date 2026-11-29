@@ -17,6 +17,9 @@
     "radio_frequency": {
       "rf_transmitter": {
         "name": "RF transmitter"
+      },
+      "rf_receiver": {
+        "name": "RF receiver (experimental)"
       }
     }
   },

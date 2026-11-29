@@ -1,4 +1,4 @@
-"""Radio frequency transmitter platform — TellStick as a generic RF sender.
+"""Radio frequency platform — TellStick as a generic RF sender and listener.
 
 Home Assistant's ``radio_frequency`` building block (2026.5+) lets device
 integrations send raw OOK commands through a transmitter they do not own: the
@@ -11,10 +11,17 @@ added later — can transmit through a TellStick without this project
 implementing a single protocol of its own.  We only translate timings into
 the Duo / Net v1 pulse wire format.
 
-Only raw-capable hardware is exposed: a Duo, or an original TellStick Net
-(v1).  A Net v2 / ZNet drops raw frames in its firmware and must never appear
-as a selectable transmitter, and mirror entries are infrastructure — they are
-never offered, because a command sent to a mirror would not be mirrored.
+Only raw-capable hardware is exposed as a **transmitter**: a Duo, or an
+original TellStick Net (v1).  A Net v2 / ZNet drops raw frames in its firmware
+and must never appear as a selectable transmitter, and mirror entries are
+infrastructure — they are never offered, because a command sent to a mirror
+would not be mirrored.
+
+Every backend also exposes a **receiver** (beta/experimental), so other
+integrations can subscribe to signals the TellStick hears.  Receivers work from
+the *decoded* event telldusd or the Net firmware delivers, re-encoded into
+timings by :func:`protocol_encoders.event_to_timings` — the timings describe
+the code, they are not a capture of the air.
 """
 from __future__ import annotations
 
@@ -25,14 +32,17 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 try:
     from homeassistant.components.radio_frequency import (
+        RadioFrequencyReceivedSignal,
+        RadioFrequencyReceiverEntity,
         RadioFrequencyTransmitterEntity,
     )
-    from rf_protocols import RadioFrequencyCommand
+    from rf_protocols import ModulationType, RadioFrequencyCommand
 
     RF_TRANSMITTER_AVAILABLE = True
 except ImportError:  # Home Assistant older than 2026.5
@@ -45,8 +55,14 @@ except ImportError:  # Home Assistant older than 2026.5
     class RadioFrequencyTransmitterEntity:  # type: ignore[no-redef]
         """Stand-in base so this module still imports on older Core."""
 
-    RadioFrequencyCommand = Any  # type: ignore[misc,assignment]
+    class RadioFrequencyReceiverEntity:  # type: ignore[no-redef]
+        """Stand-in base so this module still imports on older Core."""
 
+    ModulationType = Any  # type: ignore[misc,assignment]
+    RadioFrequencyCommand = Any  # type: ignore[misc,assignment]
+    RadioFrequencyReceivedSignal = Any  # type: ignore[misc,assignment]
+
+from .client import RawDeviceEvent
 from .const import (
     BACKEND_DUO,
     BACKEND_RF,
@@ -55,9 +71,12 @@ from .const import (
     DOMAIN,
     ENTRY_TELLSTICK_CONTROLLER,
     NET_V1_MAX_PULSES,
+    RF_TRANSMITTER_FREQUENCY,
+    SIGNAL_EVENT,
     timings_to_raw_frame,
 )
 from .entity import async_mirror_raw_command
+from .protocol_encoders import event_to_timings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -103,21 +122,37 @@ async def async_setup_entry(
         .get(entry.entry_id, {})
         .get(ENTRY_TELLSTICK_CONTROLLER)
     )
+    if controller is None:
+        return
+
+    entities: list[Any] = []
+
+    # The receiver needs decoded events, which every backend delivers (a Net
+    # v2 / ZNet included — it just cannot send raw frames back).
+    _async_register_entity(hass, entry, "rf_receiver", "RF receiver")
+    entities.append(TellStickRadioFrequencyReceiver(entry))
+
     supports_raw = getattr(controller, "supports_raw_pulses", None)
-    if supports_raw is None or not await supports_raw():
+    if supports_raw is not None and await supports_raw():
+        _async_register_entity(hass, entry, "rf_transmitter", "RF transmitter")
+        entities.append(TellStickRadioFrequency(entry, controller))
+    else:
         _LOGGER.debug(
             "TellStick %s cannot send raw pulses; not exposed as an RF transmitter",
             entry.title,
         )
-        return
 
-    _async_register_transmitter(hass, entry)
-    async_add_entities([TellStickRadioFrequency(entry, controller)])
+    async_add_entities(entities)
 
 
 @callback
-def _async_register_transmitter(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Register the transmitter entity enabled, before it is added.
+def _async_register_entity(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    key: str,
+    suggested: str,
+) -> None:
+    """Register a radio_frequency entity enabled, before it is added.
 
     Home Assistant registers an entity of a config entry that has
     ``pref_disable_new_entities`` set as ``disabled_by=integration``.  A
@@ -128,7 +163,7 @@ def _async_register_transmitter(hass: HomeAssistant, entry: ConfigEntry) -> None
     earlier build is switched back on and picked up by a single reload.
     """
     ent_reg = er.async_get(hass)
-    unique_id = f"{entry.entry_id}_rf_transmitter"
+    unique_id = f"{entry.entry_id}_{key}"
     entity_id = ent_reg.async_get_entity_id("radio_frequency", DOMAIN, unique_id)
     if entity_id is None:
         ent_reg.async_get_or_create(
@@ -138,7 +173,7 @@ def _async_register_transmitter(hass: HomeAssistant, entry: ConfigEntry) -> None
             config_entry=entry,
             disabled_by=None,
             has_entity_name=True,
-            suggested_object_id=f"{entry.title} rf transmitter",
+            suggested_object_id=f"{entry.title} {suggested.lower()}",
         )
         return
 
@@ -240,3 +275,89 @@ class TellStickRadioFrequency(RadioFrequencyTransmitterEntity):
         # these too.  The helper sleeps the RF-collision window and is a no-op
         # when the entry has no mirrors.
         await async_mirror_raw_command(self.hass, self._entry_id, frame)
+
+
+class TellStickRadioFrequencyReceiver(RadioFrequencyReceiverEntity):
+    """A TellStick exposed as an OOK receiver (beta, experimental).
+
+    telldusd and the Net firmware deliver events that are already decoded
+    (``class:command;protocol:arctech;house:A;unit:1;method:turnon;``), not a
+    pulse train.  Each such event is re-encoded with the encoder that would
+    send it, so a consumer integration receives timings for the code that was
+    heard.  Two consequences are worth knowing:
+
+    - The timings are our encoding of the code, not a measurement of the air.
+    - A protocol this project has no encoder for is not published at all
+      (telldusd drops what it cannot decode before we ever see it).
+
+    Nothing in this project uses the receiver yet, and it has not been tried
+    against a real consumer integration.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "rf_receiver"
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        """Initialise the receiver for one config entry."""
+        super().__init__()
+        self._entry_id = entry.entry_id
+        self._backend = entry.data.get(CONF_BACKEND, BACKEND_DUO)
+        self._attr_unique_id = f"{entry.entry_id}_rf_receiver"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}_hub")},
+            name=entry.title,
+        )
+
+    @property
+    def supported_frequency_ranges(self) -> list[tuple[int, int]]:
+        """Return the RF band this TellStick can receive on."""
+        return SUPPORTED_FREQUENCY_RANGES
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to this entry's decoded events."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                SIGNAL_EVENT.format(self._entry_id),
+                self._handle_event,
+            )
+        )
+
+    @callback
+    def _handle_event(self, event: Any) -> None:
+        """Turn one decoded event into a received-signal notification."""
+        if not isinstance(event, RawDeviceEvent):
+            return
+        params = event.params
+        timings = event_to_timings(
+            params.get("protocol", ""),
+            params.get("model", ""),
+            params.get("house", params.get("code", "")),
+            params.get("unit", ""),
+            params.get("method", ""),
+            params.get("level") or params.get("dimlevel"),
+        )
+        if not timings:
+            _LOGGER.debug(
+                "RF receiver %s: no timings for event %s",
+                self.entity_id, params,
+            )
+            return
+        self._handle_received_signal(
+            RadioFrequencyReceivedSignal(
+                timings=timings,
+                frequency=RF_TRANSMITTER_FREQUENCY,
+                modulation=ModulationType.OOK,
+            )
+        )
+        _LOGGER.debug(
+            "RF receiver %s: %s %s house=%s unit=%s %s -> %d timings",
+            self.entity_id,
+            params.get("protocol"),
+            params.get("model"),
+            params.get("house", params.get("code")),
+            params.get("unit"),
+            params.get("method"),
+            len(timings),
+        )

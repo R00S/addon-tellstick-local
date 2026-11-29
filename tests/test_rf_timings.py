@@ -181,6 +181,27 @@ def main() -> int:
                    rf_frame[1] == pause and rf_frame[3] == repeats)
             report(f"{label}: frame byte-identical", rf_frame == duo_frame)
 
+    # RF receiver: a decoded event is re-encoded into timings.
+    selflearning = pe.event_to_timings(
+        "arctech", "selflearning-switch", "12345678", "1", "turnon"
+    )
+    report("receiver: arctech selflearning on yields timings",
+           bool(selflearning))
+    report("receiver: timings alternate from a mark",
+           bool(selflearning)
+           and selflearning[0] > 0
+           and all(v > 0 if i % 2 == 0 else v < 0
+                   for i, v in enumerate(selflearning)))
+    report("receiver: catalog model suffix is stripped",
+           pe.event_to_timings("arctech", "codeswitch:proove", "C", "3",
+                               "turnon") is not None)
+    report("receiver: unknown protocol yields nothing",
+           pe.event_to_timings("no-such-protocol", "x", "A", "1",
+                               "turnon") is None)
+    report("receiver: letter house works for code switches",
+           pe.event_to_timings("arctech", "codeswitch", "C", "3",
+                               "turnon") is not None)
+
     print("\n" + ("=" * 50))
     print("ALL PASSED" if FAILED == 0 else f"{FAILED} FAILED")
     print("=" * 50)

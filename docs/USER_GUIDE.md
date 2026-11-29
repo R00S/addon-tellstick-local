@@ -42,6 +42,8 @@
 16. [Known limitations](#16-known-limitations)
 17. [Migrating from the old add-on (with Telldus Live)](#17-migrating-from-the-old-add-on-with-telldus-live)
 18. [TellStick as an RF transmitter (for other integrations)](#18-tellstick-as-an-rf-transmitter-for-other-integrations)
+19. [Sending through an RF transmitter (no TellStick)](#19-sending-through-an-rf-transmitter-no-tellstick)
+20. [TellStick as an RF receiver, experimental](#20-tellstick-as-an-rf-receiver-experimental)
 
 ---
 
@@ -976,6 +978,10 @@ If you were using the previous TellStick add-on that required a Telldus Live acc
 
 ## 18. TellStick as an RF transmitter (for other integrations)
 
+> **Status: beta.** Measured on real hardware — the full 10-repeat burst of
+> 3.4.2.10 was confirmed against a receiver — but this half is newer than the
+> TellStick paths and has been tried with only a few consumer integrations.
+
 Home Assistant 2026.5 added **Radio frequency** as a building block: one
 integration owns the 433 MHz transmitter hardware, and device integrations (for
 example **Novy Cooker Hood**, **Honeywell String Lights**, or third-party RF
@@ -1065,3 +1071,65 @@ sender, not a listener.
   pick belongs to the TellStick entry you want to mirror, setup refuses it:
   the command would come straight back and repeat on the same hardware. Set it
   up as a standalone entry instead, or pick a different entry to mirror.
+
+---
+
+## 20. TellStick as an RF receiver, experimental
+
+> **Status: experimental.** Built and reviewed without a consumer integration
+> and without watching a subscriber on hardware. Nothing in this project uses
+> it yet, and no consumer has been tried with it. Expect rough edges.
+
+Home Assistant's **Radio frequency** building block has a receiver half as well:
+the integration that owns the hardware publishes the signals it hears, and other
+integrations subscribe to them. Every TellStick entry now appears there as an
+**RF receiver (experimental)** entity — one per entry, on the same device as
+your switches and sensors.
+
+### What a subscriber receives
+
+A consumer integration calls
+`radio_frequency.async_subscribe_receiver(hass, entity_id, callback)` and gets a
+`RadioFrequencyReceivedSignal` for every code the TellStick hears:
+
+```python
+RadioFrequencyReceivedSignal(
+    timings=[390, -350, 390, -1110, ...],   # signed µs, mark first
+    frequency=433_920_000,
+    modulation=ModulationType.OOK,
+)
+```
+
+### Where the timings come from
+
+This is the important caveat. TellStick hardware does not hand out raw captures:
+telldusd (Duo) and the Net firmware deliver an event that is **already decoded**
+— `protocol`, `model`, `house`, `unit`, `method` — and no payload of pulse
+widths. So the receiver re-encodes that event with the same encoder that would
+send it, and publishes *those* timings.
+
+- The timings describe the code correctly, but they are our encoding, not a
+  measurement of the air. Two remotes sending the same code produce identical
+  timings, even if their real pulses differ slightly.
+- A protocol this project has no encoder for is not published at all.
+- Signals telldusd cannot decode never reach the integration, so they cannot be
+  published either.
+
+### Limits to know about
+
+- **Requires Home Assistant 2026.5 or later.**
+- **Receive-only entity.** It publishes; it does not control anything.
+- **Net v2 / ZNet are included.** They can receive decoded events even though
+  they cannot replay raw pulse trains, so they appear as receivers while they
+  still do not appear as transmitters.
+- **Mirror entries do not appear**, because a mirror receives nothing of its own.
+- **Not verified end to end.** The TX half has been measured on a receiver; the
+  RX half has not been exercised with a consumer integration.
+
+### Checking that signals arrive
+
+Open **Developer Tools → States → `radio_frequency.<your stick>_rf_receiver`**.
+Its state is the UTC timestamp of the last signal it published. Press a remote
+(or switch a device) and the state changes; if it stays empty, the event either
+was not decoded by telldusd or has no encoder here — check the log at debug
+level for `RF receiver`.

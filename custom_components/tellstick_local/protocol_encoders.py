@@ -866,6 +866,37 @@ def encode_command(
     )
 
 
+def event_to_timings(
+    protocol: str,
+    model: str,
+    house: Any,
+    unit: Any,
+    method_name: str,
+    param: Any = None,
+) -> list[int] | None:
+    """Re-encode a decoded receive event into OOK timings.
+
+    Home Assistant's ``radio_frequency`` receiver contract wants raw timings,
+    but telldusd (Duo) and the Net firmware hand us an *interpreted* event
+    (protocol/model/house/unit/method), never the pulse train.  This turns that
+    event back into timings with the same encoder that would send it, so a
+    consumer integration gets a usable signal for every protocol we can encode.
+
+    The result is our encoding of the code, not a capture of what was on air:
+    the timings are correct for the protocol, but they are not measured.
+
+    Returns None when the protocol has no encoder or the event lacks the
+    parameters that encoder needs.
+    """
+    encoded = encode_command(protocol, model, house, unit, method_name, param)
+    if not encoded:
+        return None
+    frame = encoded.get("S")
+    if not frame:
+        return None
+    return raw_frame_to_timings(frame)
+
+
 def encode_raw_pulses(
     protocol: str,
     model: str,

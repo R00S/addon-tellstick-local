@@ -116,7 +116,8 @@ Live account, and no YAML file editing.
 | **Automations**              | Device triggers on any 433 MHz button press, usable directly in HA automations                                      |
 | **HA bus events**            | Every RF signal fires a `tellstick_local_event` on the HA bus — use in automations or Developer Tools               |
 | **Mirror / range extender**  | Use a second TellStick as a mirror to extend RF coverage — all commands are replicated automatically                |
-| **RF transmitter**           | Other integrations (Novy, Honeywell, third-party) can send their 433 MHz commands through a Duo or Net v1            |
+| **RF transmitter (beta)**    | Other integrations (Novy, Honeywell, third-party) can send their 433 MHz commands through a Duo or Net v1            |
+| **RF receiver (experimental)** | Other integrations can subscribe to the signals a TellStick hears, through the same RF subsystem                   |
 | **RTL-433 / Generic RF**     | Not available in the GUI yet — recording and rtl_433 discovery are paused in this release                            |
 | **Debug connection**         | Service action `tellstick_local.debug_connection` logs connection state and last events                             |
 | **Companion app**            | Identical UX in the HA Android/iOS app                                                                              |
@@ -463,14 +464,18 @@ These devices must be added via **Method B** (Add device → Add by brand or Add
 
 ---
 
-## RF transmitter (for other integrations)
+## RF adapters (for other integrations)
 
 Home Assistant 2026.5 added **Radio frequency** as a building block: one
-integration owns the transmitter hardware, and device integrations send their
-commands through it. A **TellStick Duo** or an original **TellStick Net (v1)**
-appears in that list automatically, so integrations such as **Novy Cooker
-Hood**, **Honeywell String Lights** or third-party RF integrations can send
-through your TellStick.
+integration owns the 433 MHz hardware, and device integrations send and receive
+through it. This project plugs a TellStick into both halves.
+
+### Transmitting — beta
+
+A **TellStick Duo** or an original **TellStick Net (v1)** appears in the
+transmitter list automatically, so integrations such as **Novy Cooker Hood**,
+**Honeywell String Lights** or third-party RF integrations can send through
+your TellStick.
 
 - Nothing to enable — the transmitter shows up in the sender dropdown of any
   such integration after you update and restart.
@@ -480,8 +485,30 @@ through your TellStick.
   raw pulse frames, and a mirror is fed by the primary).
 - 433 MHz only, and requires Home Assistant 2026.5 or later.
 
+Marked **beta**: measured on real hardware (the 10-repeat burst of 3.4.2.10 was
+confirmed against a receiver), but newer than the TellStick paths and tried with
+only a few consumer integrations.
+
 Full details, limits and the splitting caveat:
-**[→ User Guide §18](docs/USER_GUIDE.md#18-tellstick-as-an-rf-transmitter-for-other-integrations)
+**[→ User Guide §18](docs/USER_GUIDE.md#18-tellstick-as-an-rf-transmitter-for-other-integrations)**
+
+### Receiving — experimental
+
+The same building block has a receiver half, and every TellStick entry now
+appears in it as **RF receiver (experimental)**, so a consumer integration can
+subscribe to what the TellStick hears.
+
+- TellStick hardware hands out no raw capture: telldusd and the Net firmware
+deliver an event that is already decoded (protocol, model, house, unit,
+method). The receiver re-encodes that event with this project's own encoder
+and publishes those timings.
+- So the timings describe the code, not the air: two remotes with the same code
+produce identical timings, and a protocol this project cannot encode is not
+published at all.
+- **Experimental:** built without a consumer integration and without watching a
+subscriber on hardware. Nothing in this project uses it yet.
+
+**[→ User Guide §20](docs/USER_GUIDE.md#20-tellstick-as-an-rf-receiver-experimental)**
 
 ### The other direction: no TellStick at all
 
@@ -494,7 +521,7 @@ transmitter as its mirror.
 
 **[→ User Guide §19](docs/USER_GUIDE.md#19-sending-through-an-rf-transmitter-no-tellstick)**
 
-This path transmits only: sensors and remote events still need a TellStick.**
+This path transmits only: sensors and remote events still need a TellStick.
 
 ---
 
