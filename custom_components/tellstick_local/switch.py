@@ -361,11 +361,6 @@ class TellStickSwitch(TellStickEntity, SwitchEntity):
             return
 
         raw_cmd = luxorparts_build_raw_command(code, variant)
-        _LOGGER.warning(
-            "LXDIAG switch uid=%s ctrl=%s action=%s frame=%s",
-            self._device_uid, type(self._controller).__name__, action,
-            raw_cmd.hex(),
-        )
         _LOGGER.info(
             "LX raw TX: uid=%s variant=%s action=%s code=0x%x bytes=%d",
             self._device_uid, variant, action, code, len(raw_cmd),

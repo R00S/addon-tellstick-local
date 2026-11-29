@@ -39,8 +39,17 @@ Fix, two parts:
    fit the limit raises. (The Net v1 *inline* repeat path in `net_client.py`,
    which concatenates packets into `S`, keeps its own trim; that one is real.)
 
-The 3.4.2.9 lines stay at WARNING in this build to confirm `R\x0a` on the box,
-and are removed in 3.4.2.11.
+### Verified on the box
+
+3.4.2.10 installed, Core restarted, then ON/OFF pressed on the RF device and ON
+on the Duo device. Both now log the same frame byte for byte:
+
+```
+RF   rf-out  repeat=10 frame=5002 520a 53732327…27192b
+Duo  switch          frame=5002 520a 53732327…27192b
+```
+
+3.4.2.11 removes the three `LXDIAG` lines again; the behaviour is unchanged.
 
 ## 3.4.2.9 — diagnostic: what the RF path finally transmits
 

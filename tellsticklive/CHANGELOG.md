@@ -8,6 +8,18 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.4.2.11
+
+### Changed behaviour
+
+- The temporary `LXDIAG` diagnostic log lines are gone again. The fix from
+  3.4.2.10 is unchanged: a radio frequency entry sends the full 10-repeat
+  burst.
+
+### After updating
+
+- Nothing to reconfigure.
+
 ## 3.4.2.10
 
 ### Fixed
@@ -26,8 +38,8 @@ Newest first. The newest `## ` heading matches the version in
 
 - Nothing to reconfigure. If a receiver did not learn from an RF entry, put
   it in learn mode and switch the device on again.
-- Diagnostic log lines (`LXDIAG`) are still present in this build and go away
-  in the next one.
+- Diagnostic log lines (`LXDIAG`) are present in this build only; 3.4.2.11
+  removes them.
 
 ## 3.4.2.9
 
