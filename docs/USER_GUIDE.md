@@ -1163,6 +1163,27 @@ Only entities that Home Assistant registers as `radio_frequency` receivers are
 listed, and this project's own receiver entity (section 20) never is: hearing
 our own transmission would turn every send into an event.
 
+### Where a receiver has to come from
+
+The field can only offer what some other integration already exposes as a
+`radio_frequency` receiver. In practice that is hardware such as:
+
+- an **ESPHome** device with a CC1101 module that defines a receiver entity,
+- a **Broadlink** RM4 Pro / RM4 mini, whose integration registers receivers,
+- any third-party integration that registers one.
+
+**An RTL-SDR dongle is not one of them, and this project cannot use one to
+hear codes.** Home Assistant has no integration that exposes an RTL2832 or
+RTL2838 stick as a `radio_frequency` receiver, so there is nothing to select.
+rtl_433 decodes signals with its own protocol table and publishes sensor
+values over MQTT — that is the RTL-433 sensor path documented in the app docs,
+not this one — and it cannot hand raw timings to the Radio frequency building
+block. (The ESP32-P4 based `esphome-rf-appliance` project is heading that way
+but has no receiver entity yet.)
+
+If no receiver provider is installed, the **Receivers** field does not appear
+at all and the entry stays send-only.
+
 ### What happens to a received code
 
 1. The timings are compared with every device the entry knows. The comparison

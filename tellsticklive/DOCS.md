@@ -531,6 +531,13 @@ offered as a new one when it is arctech. The integration's own receiver entity
 is never used as an input. Sensor readings still need a TellStick. See User
 Guide section 21.
 
+The receivers must come from another integration (an ESPHome CC1101, a
+Broadlink RM4, or anything that registers a `radio_frequency` receiver). An
+RTL-SDR dongle cannot be used: Home Assistant has no receiver entity for it,
+and rtl_433 — the RTL-433 sensor setup described above — publishes decoded
+sensor values over MQTT, not raw timings for this path. Without such a
+provider the **Receivers** field is not shown and the entry sends only.
+
 ## Using the TellStick as an RF receiver (experimental)
 
 > **Status: experimental.** Nothing in this project uses it yet, and no

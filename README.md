@@ -528,6 +528,13 @@ devices of that entry, and an arctech code that matches no device is offered as
 a new one. This project's own receiver entity is never used as an input, so a
 send cannot echo back as an event.
 
+A receiver has to come from another integration: an ESPHome CC1101, a
+Broadlink RM4, or anything else that registers a `radio_frequency` receiver.
+**An RTL-SDR dongle cannot be one** — nothing in Home Assistant exposes it as a
+receiver, and rtl_433 (the sensor path in the app docs) publishes decoded
+values over MQTT rather than timings. With no receiver provider installed the
+field does not appear and the entry stays send-only.
+
 **[→ User Guide §21](docs/USER_GUIDE.md#21-hearing-through-an-rf-receiver-no-tellstick)**
 
 ---

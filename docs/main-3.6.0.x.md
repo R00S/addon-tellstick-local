@@ -96,6 +96,11 @@ event, which is how press-to-discover already works.
 - `pyflakes` clean on the touched modules (`CONF_DEVICE_ENCODING` is a
   pre-existing noqa'd import).
 - Not verified on air: no `radio_frequency` receiver exists for the SDR on the
-  test box (`RTL2838UHIDIR`), and no consumer/provider pairing was available.
-  The receive half is therefore marked experimental in the guide, README,
-  changelog and app docs.
+  test box (`RTL2838UHIDIR`) — nothing in Home Assistant exposes an RTL2832/
+  RTL2838 as a receiver, and rtl_433 publishes decoded values over MQTT, not
+  timings — and no other receiver provider was available.
+- The user guide, README and app docs therefore say plainly that the receiver
+  must come from another integration (ESPHome CC1101, Broadlink RM4, …) and
+  that an RTL-SDR cannot be one, instead of implying an SDR will just appear.
+- The receive half is marked experimental in the guide, README, changelog and
+  app docs.
