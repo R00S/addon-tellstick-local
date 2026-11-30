@@ -35,16 +35,17 @@ files, and fixes two off-by-one repeat counts.
   sent one frame too many on an RF transmitter; commands sent out to another
   integration's consumer produced one frame too few.
 - **The RF transmitter advertised the whole 433 band.** It now reports the
-  crystal's real range (433.79–434.05 MHz), so integrations asking for 433.42 MHz
-  (Somfy RTS) are no longer offered a transmitter that would send
+  crystal's real range (433.79–434.05 MHz), so an integration asking for
+  433.42 MHz (Somfy RTS) is no longer offered a transmitter that would send
   off-frequency.
 - **Generic RF replay on an RF transmitter** now sends the recorded timings
   unchanged, instead of rounding them to 10 µs and clamping long gaps.
 
-### Note
+### Changed behaviour
 
-Somfy RTS, KAKU, Novy and Honeywell String Lights are not added here: their own
-Home Assistant integrations can already send through this hub's RF transmitter.
+Somfy RTS, KAKU, Novy and Honeywell String Lights are not added here: their
+own Home Assistant integrations can already send through this hub's RF
+transmitter.
 
 ## 4.0.0.0
 
