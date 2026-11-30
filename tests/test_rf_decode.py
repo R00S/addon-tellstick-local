@@ -293,7 +293,8 @@ def test_received_variation() -> None:
             candidate is not None and candidate["method"] == method,
             str(candidate),
         )
-        repeated = base + [20000] + base
+        # A gap between repeats is a space, the way a real transport joins them.
+        repeated = base + [-20000] + base
         candidate = next(
             (frame for frame in decode_candidates(repeated) if frame["protocol"] == protocol),
             None,

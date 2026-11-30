@@ -59,6 +59,10 @@ TOLERANCE = 0.30
 # matches what a real receiver reports for it.
 FLOOR_US = 90
 
+# Pulses shorter than this do not survive an OOK receiver: they are folded
+# into the pulses on either side (see to_microseconds).
+MERGE_US = 100
+
 
 # ---------------------------------------------------------------------------
 # Primitives
@@ -68,16 +72,34 @@ FLOOR_US = 90
 def to_microseconds(timings: Iterable[int]) -> list[int]:
     """Normalise receiver timings to absolute microseconds.
 
-    A receiver may open with a space (a capture that began mid-frame); it is
-    dropped because every frame here starts with a mark.  Zero-length entries
-    are raised to a floor so the train stays alternating and comparable.
+    Two things happen here.  A receiver may open with a space (a capture that
+    began mid-frame); it is dropped because every frame here starts with a
+    mark.  Then every pulse shorter than MERGE_US is folded into the pulses on
+    either side: no OOK receiver resolves a 10 us pulse, so ``mark, space,
+    mark`` comes back as one long mark, and three protocols (x10, hasta and the
+    silvanchip pair) carry 10 us pulses in their preambles.  Folding here means
+    an ideal frame from the encoders and a train a real receiver reports are
+    the same shape, so the patterns below describe both.
     """
     out: list[int] = []
+    pending = 0
     for index, value in enumerate(timings or []):
         if index == 0 and value < 0:
             continue
-        out.append(max(50, abs(int(value))))
-    return out
+        magnitude = max(50, abs(int(value)))
+        sign = -1 if value < 0 else 1
+        if magnitude < MERGE_US:
+            pending += magnitude
+            continue
+        total = pending + magnitude
+        pending = 0
+        if out and (out[-1] < 0) == (sign < 0):
+            out[-1] += sign * total
+        else:
+            out.append(sign * total)
+    # The decoders work on magnitudes and rely on the train alternating, which
+    # it still does: folding a pulse keeps its neighbours in place.
+    return [abs(value) for value in out]
 
 
 def _close(value: int, expected: float) -> bool:
@@ -86,10 +108,51 @@ def _close(value: int, expected: float) -> bool:
 
 
 def _match(sequence: list[int], start: int, pattern: tuple[float, ...]) -> bool:
-    """Return True when *pattern* matches *sequence* at *start*."""
-    if start < 0 or start + len(pattern) > len(sequence):
+    """Return True when *pattern* matches *sequence* at *start*.
+
+    A capture can end on a mark and drop the space that follows it — and the
+    transport replaces that trailing space with the gap between repeats — so a
+    frame may be short by a space or two.  Only spaces may be missing, and only
+    when the match begins on a mark, which keeps this from accepting a frame
+    that stops in the middle of its data.
+    """
+    if start < 0 or start >= len(sequence):
         return False
-    return all(_close(sequence[start + index], value) for index, value in enumerate(pattern))
+    available = len(sequence) - start
+    if available < len(pattern):
+        if start % 2 or len(pattern) - available > 2:
+            return False
+        if any(index % 2 == 0 for index in range(available, len(pattern))):
+            return False
+    for index, value in enumerate(pattern[:available]):
+        if not _close(sequence[start + index], value):
+            return False
+    return True
+
+
+#: A pulse this long is a pause, not a symbol: the next transmission starts
+#: after it.
+_BOUNDARY_US = 2000
+
+
+def _fills(sequence: list[int], position: int, slack: int = 2) -> bool:
+    """Return True when a frame ending at *position* ends a transmission.
+
+    A frame that stops in the middle of a train was matched against part of a
+    longer frame: an arctech code switch fits inside a doorbell press, a UPM
+    frame fits inside a risingsun one.  So the frame has to run to the end of
+    the train, or to a pause where the next repeat begins.
+    """
+    if len(sequence) - position <= slack:
+        return True
+    if position < 0 or position >= len(sequence):
+        return False
+    # A capture can be missing the space that ends a frame while the repeat
+    # that follows is already there, so look a pulse or two ahead too.
+    return any(
+        sequence[index] >= _BOUNDARY_US
+        for index in range(position, min(len(sequence), position + slack + 1))
+    )
 
 
 def _pulses(text: bytes | str) -> tuple[int, ...]:
@@ -180,6 +243,13 @@ _CS_METHOD_OFF = _pulses(b"$k$k$kk$$kk$$k$k$k")
 _CS_METHOD_BELL = _pulses(b"$kk$$kk$$kk$$kk$$k")
 _CS_METHOD_WAVEMAN_OFF = _pulses(b"$k" * 9)
 
+#: What separates the repeats of one transmission.  A frame never holds a
+#: space this long, so it is where one repeat ends and the next begins.
+_REPEAT_GAP_US = 2900
+
+#: A frame worth scanning for; shorter trains are noise.
+_MIN_FRAME_PULSES = 12
+
 # Sartano and yidong use the same two shapes the other way round: there a
 # "1" is `$k$k` and a "0" is `$kk$` (ProtocolSartano, ProtocolYidong).
 _SARTANO_ONE = _CS_ZERO
@@ -209,7 +279,9 @@ def decode_arctech_codeswitch(sequence: list[int]) -> dict[str, Any] | None:
     """Decode an arctech code-switch frame (house letter A-P, unit 1-16)."""
     for bits, position in _scan_codeswitch(sequence):
         for method, pattern in (("turnon", _CS_METHOD_ON), ("turnoff", _CS_METHOD_OFF)):
-            if _match(sequence, position, pattern):
+            if _match(sequence, position, pattern) and _fills(
+                sequence, position + len(pattern)
+            ):
                 return _command(
                     "arctech",
                     "codeswitch",
@@ -227,7 +299,9 @@ def decode_arctech_bell(sequence: list[int]) -> dict[str, Any] | None:
             continue
         if _lsb(bits[12:16]) != 7:
             continue
-        if _match(sequence, position, _CS_METHOD_BELL):
+        if _match(sequence, position, _CS_METHOD_BELL) and _fills(
+            sequence, position + len(_CS_METHOD_BELL)
+        ):
             return _command(
                 "arctech",
                 "bell",
@@ -242,10 +316,12 @@ def decode_waveman(sequence: list[int]) -> dict[str, Any] | None:
     """Decode a waveman code-switch frame (same ON frame, own OFF frame)."""
     for bits, position in _scan_codeswitch(sequence):
         if _match(sequence, position, _CS_METHOD_ON):
-            method = "turnon"
+            method, end = "turnon", position + len(_CS_METHOD_ON)
         elif _match(sequence, position, _CS_METHOD_WAVEMAN_OFF):
-            method = "turnoff"
+            method, end = "turnoff", position + len(_CS_METHOD_WAVEMAN_OFF)
         else:
+            continue
+        if not _fills(sequence, end):
             continue
         return _command(
             "waveman",
@@ -274,7 +350,7 @@ def _scan_sartano(sequence: list[int]) -> Iterable[tuple[str, str]]:
             for method, tail in (("turnon", _SARTANO_ON), ("turnoff", _SARTANO_OFF)):
                 if not _match(sequence, position, tail):
                     continue
-                if position + len(tail) < len(sequence) - 2:
+                if not _fills(sequence, position + len(tail)):
                     continue
                 if len(code) >= 2:
                     yield "".join(str(bit) for bit in code), method
@@ -331,6 +407,8 @@ def decode_everflourish(sequence: list[int]) -> dict[str, Any] | None:
         action_bits, position = _read_bits(sequence, position, 4, _EF_ONE, _EF_ZERO)
         if action_bits is None:
             continue
+        # The checksum and the action table are the validation here; the frame
+        # is followed by a few filler pulses, so it need not end the train.
         method = {15: "turnon", 0: "turnoff", 10: "learn"}.get(_msb(action_bits))
         if method is None:
             continue
@@ -372,6 +450,8 @@ def decode_upm(sequence: list[int]) -> dict[str, Any] | None:
         expected_high = sum(command_bits[0::2]) % 2
         expected_low = sum(command_bits[1::2]) % 2
         if parity != [expected_high, expected_low]:
+            continue
+        if not _fills(sequence, position):
             continue
         action = command >> 2
         if action == 2:
@@ -422,10 +502,12 @@ def decode_fuhaote(sequence: list[int]) -> dict[str, Any] | None:
         if len(code) != 10:
             continue
         if _match(sequence, position, _FH_ON):
-            method = "turnon"
+            method, end = "turnon", position + len(_FH_ON)
         elif _match(sequence, position, _FH_OFF):
-            method = "turnoff"
+            method, end = "turnoff", position + len(_FH_OFF)
         else:
+            continue
+        if not _fills(sequence, end):
             continue
         return _command("fuhaote", "codeswitch", code, "", method)
     return None
@@ -439,30 +521,30 @@ _X10_SHORT = 590.0
 _X10_LONG = 1690.0
 
 
-def _x10_start(sequence: list[int], start: int) -> bool:
-    """Return True when an X10 start code begins at *start*.
+def _x10_start(sequence: list[int], start: int) -> int | None:
+    """Return where the data of an X10 start code begins, or None.
 
-    The encoder asks for three 2.55 ms marks separated by 10 us spaces, but a
-    real X10 frame uses longer marks than one byte can express, so the marks
-    only have to be long and the separator spaces short.
+    The start code is three 2.55 ms marks and a 1 ms mark separated by 10 us
+    spaces, then a 2.55 ms space and a 1.8 ms space.  No receiver resolves a 10
+    us space, so on air it arrives as one ~8.7 ms mark and one ~4.4 ms space;
+    :func:`to_microseconds` folds the encoder's frame the same way, so this is
+    the only shape a decoder sees.
     """
-    if start + 10 > len(sequence):
-        return False
-    for index in (0, 2, 4):
-        if sequence[start + index] < 1500 or sequence[start + index + 1] > 300:
-            return False
-    if sequence[start + 6] < 700 or sequence[start + 7] < 1500:
-        return False
-    return sequence[start + 8] <= 300
+    if start + 6 > len(sequence):
+        return None
+    if sequence[start] >= 6000 and sequence[start + 1] >= 3000:
+        return start + 2
+    return None
 
 
 def decode_x10(sequence: list[int]) -> dict[str, Any] | None:
     """Decode an X10 frame (start code, address, method, complement halves)."""
     for start in range(0, max(0, len(sequence) - 75) + 1):
-        if not _x10_start(sequence, start):
+        data = _x10_start(sequence, start)
+        if data is None:
             continue
         bits, position = _read_bits(
-            sequence, start + 10, 8, (_X10_SHORT, _X10_LONG), (_X10_SHORT, _X10_SHORT)
+            sequence, data, 8, (_X10_SHORT, _X10_LONG), (_X10_SHORT, _X10_SHORT)
         )
         if bits is None:
             continue
@@ -480,6 +562,8 @@ def decode_x10(sequence: list[int]) -> dict[str, Any] | None:
             sequence, position, 8, (_X10_SHORT, _X10_LONG), (_X10_SHORT, _X10_SHORT)
         )
         if tail is None or tail != [1 - bit for bit in payload]:
+            continue
+        if not _fills(sequence, position):
             continue
         raw_house = _lsb(bits[0:4])
         try:
@@ -527,36 +611,45 @@ def decode_brateck(sequence: list[int]) -> dict[str, Any] | None:
     The action is a 17-tick tail; everything in front of it is the DIP switch
     code, four ticks per position, transmitted last position first.
     """
+    end = len(sequence) - len(_BR_UP)
+    if end <= 0:
+        return None
     for method, tail in (("up", _BR_UP), ("down", _BR_DOWN), ("stop", _BR_STOP)):
-        position = len(sequence) - len(tail)
-        if position <= 0 or position % 4:
+        position = end
+        # The last pulse of a burst is the one a receiver stretches, and this
+        # tail differs between the three actions long before its end.
+        if not _match(sequence, position, tail[:-1]):
             continue
-        if not _match(sequence, position, tail):
-            continue
-        code = ""
-        for offset in range(0, position, 4):
-            if _match(sequence, offset, _BR_ONE):
-                code += "1"
-            elif _match(sequence, offset, _BR_ZERO):
-                code += "0"
-            elif _match(sequence, offset, _BR_DONT_CARE):
-                code += "-"
-            else:
-                code = ""
-                break
-        if code:
-            return _command("brateck", "selflearning", code[::-1], "", method)
+        for start in range(0, position):
+            if (position - start) % 4:
+                continue
+            code = _brateck_code(sequence, start, position)
+            if code:
+                return _command("brateck", "selflearning", code[::-1], "", method)
     return None
+
+
+def _brateck_code(sequence: list[int], start: int, position: int) -> str:
+    """Return the DIP-switch code between *start* and *position*, or ""."""
+    code = ""
+    for offset in range(start, position, 4):
+        if _match(sequence, offset, _BR_ONE):
+            code += "1"
+        elif _match(sequence, offset, _BR_ZERO):
+            code += "0"
+        elif _match(sequence, offset, _BR_DONT_CARE):
+            code += "-"
+        else:
+            return ""
+    return code
 
 
 # ---------------------------------------------------------------------------
 # hasta — blinds, two RF variants
 # ---------------------------------------------------------------------------
 
-_HASTA_V1_PREAMBLE = (1640.0, 10.0, 1640.0, 10.0, 1640.0, 1640.0)
-_HASTA_V2_PREAMBLE = (
-    2450.0, 10.0, 2450.0, 2450.0, 630.0, 10.0, 630.0, 10.0, 350.0, 350.0,
-)
+_HASTA_V1_PREAMBLE = (4940.0, 1640.0)
+_HASTA_V2_PREAMBLE = (4910.0, 2450.0, 1630.0, 350.0)
 _HASTA_V1_ONE = (330.0, 170.0)
 _HASTA_V1_ZERO = (170.0, 330.0)
 _HASTA_V2_ONE = (630.0, 350.0)
@@ -638,6 +731,8 @@ def decode_hasta(sequence: list[int]) -> dict[str, Any] | None:
         unit = command & 0x0F
         if not 1 <= unit <= 16:
             continue
+        if not _fills(sequence, position):
+            continue
         return _command("hasta", variant, house, unit, method)
     return None
 
@@ -695,6 +790,8 @@ def decode_ikea(sequence: list[int]) -> dict[str, Any] | None:
             continue
         if second_checks != [1 - sum(second[0::2]) % 2, 1 - sum(second[1::2]) % 2]:
             continue
+        if not _fills(sequence, position):
+            continue
 
         code = _msb(first)
         system = (code >> 10) + 1
@@ -727,10 +824,19 @@ def decode_ikea(sequence: list[int]) -> dict[str, Any] | None:
 # silvanchip — KingPin KP100 and Ecosavers
 # ---------------------------------------------------------------------------
 
-_KP100_ONE = (2550.0, 10.0, 460.0, 460.0)
-_KP100_ZERO = (460.0, 2550.0, 10.0, 460.0)
+# KP100 codes a bit as (2.55 ms, 10 us, 460 us, 460 us) for a one and
+# (460 us, 2.55 ms, 10 us, 460 us) for a zero; a receiver folds each 10 us
+# space away, leaving two pulses per bit.
+_KP100_ONE = (3020.0, 460.0)
+_KP100_ZERO = (460.0, 3020.0)
+_KP100_PREAMBLE = (1000.0, 31720.0)
 _ECO_ONE = (1050.0, 370.0)
 _ECO_ZERO = (370.0, 1050.0)
+#: The ecosavers preamble is one 370 us mark and the long space its four 2.55
+#: ms spaces make.  A receiver that drops the 10 us marks between them reports
+#: the space a little longer than a fold does, so only its ends are checked.
+_ECO_PREAMBLE = (370.0, 8050.0)
+_ECO_PREAMBLE_MIN = 7000.0
 _KP100_BUTTONS = {2: "up", 8: "down", 4: "stop", 1: "learn"}
 _ECO_BUTTONS = {7: 1, 3: 2, 5: 3, 6: 4}
 
@@ -748,46 +854,64 @@ def _silvanchip_frame(
     return _msb(bits), _msb(button_bits), position
 
 
+def _silvanchip_start(
+    sequence: list[int], start: int, preamble: tuple[float, ...]
+) -> int:
+    """Return where a silvanchip frame's symbols begin at *start*.
+
+    Both variants open with one mark and a long space built from a dozen 2.55
+    ms spaces separated by 10 us marks, so it arrives as one very long space.
+    A receiver that drops those 10 us marks instead of folding them loses the
+    preamble altogether and the capture starts on the symbols, so a frame may
+    also begin there.
+    """
+    if _match(sequence, start, preamble):
+        return start + len(preamble)
+    return start
+
+
+def _silvanchip_eco_start(sequence: list[int], start: int) -> int | None:
+    """Return where an ecosavers frame's symbols begin, or None.
+
+    The preamble is required: the eco alphabet is within a third of arctech's,
+    so without the preamble an arctech code switch decodes as an ecosavers
+    frame.  The KP100 alphabet (one 3.02 ms pulse per bit) is nothing like it,
+    which is why that variant may also arrive with the preamble truncated away.
+    """
+    if start + 1 >= len(sequence):
+        return None
+    if _close(sequence[start], _ECO_PREAMBLE[0]) and sequence[start + 1] >= _ECO_PREAMBLE_MIN:
+        return start + 2
+    return None
+
+
 def decode_silvanchip(sequence: list[int]) -> dict[str, Any] | None:
     """Decode a KingPin KP100 or Ecosavers frame."""
-    for start in range(0, len(sequence) - 8):
-        # KP100: one 1 ms mark, twelve (2.55 ms, 10 us) pairs, one 1 ms mark.
-        if _close(sequence[start], 1000.0):
-            if all(
-                _close(sequence[start + 1 + index * 2], 2550.0)
-                and _close(sequence[start + 2 + index * 2], 10.0)
-                for index in range(12)
-            ):
-                frame = _silvanchip_frame(
-                    sequence, start + 26, _KP100_ONE, _KP100_ZERO
-                )
-                if frame is not None:
-                    house, button, _position = frame
-                    method = _KP100_BUTTONS.get(button)
-                    if method is None:
-                        continue
-                    return _command(
-                        "silvanchip", "kp100", house, "", method
-                    )
-        # Ecosavers: 370 us mark, four (2.55 ms, 10 us) pairs, 370 us mark.
-        if _close(sequence[start], 370.0):
-            if all(
-                _close(sequence[start + 1 + index * 2], 2550.0)
-                and _close(sequence[start + 2 + index * 2], 10.0)
-                for index in range(4)
-            ):
-                frame = _silvanchip_frame(
-                    sequence, start + 10, _ECO_ONE, _ECO_ZERO
-                )
-                if frame is not None:
-                    house, button, _position = frame
-                    unit = _ECO_BUTTONS.get(button & 0x7)
-                    if unit is None:
-                        continue
-                    method = "turnon" if button & 0x8 else "turnoff"
-                    return _command(
-                        "silvanchip", "ecosavers", house, unit, method
-                    )
+    for start in range(0, len(sequence) - 16):
+        frame = _silvanchip_frame(
+            sequence,
+            _silvanchip_start(sequence, start, _KP100_PREAMBLE),
+            _KP100_ONE,
+            _KP100_ZERO,
+        )
+        if frame is not None:
+            house, button, position = frame
+            method = _KP100_BUTTONS.get(button)
+            if method is not None and _fills(sequence, position):
+                return _command("silvanchip", "kp100", house, "", method)
+
+        eco_start = _silvanchip_eco_start(sequence, start)
+        if eco_start is None:
+            continue
+        eco = _silvanchip_frame(sequence, eco_start, _ECO_ONE, _ECO_ZERO)
+        if eco is None:
+            continue
+        house, button, position = eco
+        unit = _ECO_BUTTONS.get(button & 0x7)
+        if unit is None or not _fills(sequence, position):
+            continue
+        method = "turnon" if button & 0x8 else "turnoff"
+        return _command("silvanchip", "ecosavers", house, unit, method)
     return None
 
 
@@ -837,7 +961,9 @@ def decode_risingsun_codeswitch(sequence: list[int]) -> dict[str, Any] | None:
             continue
         unit_value, position = unit
         for method, pattern in (("turnon", _RS_CS_ON), ("turnoff", _RS_CS_OFF)):
-            if _match(sequence, position, pattern):
+            if _match(sequence, position, pattern) and _fills(
+                sequence, position + len(pattern)
+            ):
                 return _command(
                     "risingsun", "codeswitch", house_value + 1, unit_value + 1, method
                 )
@@ -852,7 +978,7 @@ def decode_risingsun_selflearning(sequence: list[int]) -> dict[str, Any] | None:
         )
         if bits is None:
             continue
-        if bits[0:2] != [1, 0]:
+        if bits[0:2] != [1, 0] or not _fills(sequence, position):
             continue
         action = "".join(str(bit) for bit in bits[2:8])
         house = _lsb(bits[8:]) + 1
@@ -973,15 +1099,37 @@ _SENSOR_DECODERS: tuple[Callable[[list[int]], dict[str, Any] | None], ...] = (
 )
 
 
-def decode_frames(timings: list[int]) -> list[dict[str, Any]]:
-    """Decode a received train into every command frame it matches."""
-    sequence = to_microseconds(timings)
-    if len(sequence) < 12:
-        return []
+def _segments(sequence: list[int]) -> list[list[int]]:
+    """Split a train into the repeats a transmitter sent.
+
+    A remote repeats its frame a few times and the transport joins the repeats
+    with a gap of a few milliseconds; no frame holds a space that long.  Each
+    repeat is a whole frame, so decoding them one at a time keeps a decoder
+    from matching half of a frame, and a train of repeats longer than a frame
+    still gives the decoders something frame-sized to look at.
+    """
+    segments: list[list[int]] = []
+    current: list[int] = []
+    for index, value in enumerate(sequence):
+        if index % 2 and value >= _REPEAT_GAP_US:
+            if len(current) >= _MIN_FRAME_PULSES:
+                segments.append(current)
+            current = []
+            continue
+        current.append(value)
+    if len(current) >= _MIN_FRAME_PULSES:
+        segments.append(current)
+    return segments
+
+
+def _run_decoders(
+    attempt: list[int], decoders: tuple[Callable[[list[int]], dict[str, Any] | None], ...]
+) -> list[dict[str, Any]]:
+    """Run every decoder over one candidate train."""
     decoded: list[dict[str, Any]] = []
-    for decoder in _COMMAND_DECODERS:
+    for decoder in decoders:
         try:
-            frame = decoder(sequence)
+            frame = decoder(attempt)
         except Exception:  # noqa: BLE001 - a decoder must never break the listener
             _LOGGER.debug("Decoder %s failed", decoder.__name__, exc_info=True)
             continue
@@ -990,18 +1138,38 @@ def decode_frames(timings: list[int]) -> list[dict[str, Any]]:
     return decoded
 
 
+def _attempts(sequence: list[int]) -> list[list[int]]:
+    """Return the trains worth decoding, best first.
+
+    Repeats come first.  The whole train is the last resort, for frames with a
+    space as long as the gap between repeats (a KP100 preamble does that).
+    """
+    attempts = _segments(sequence)
+    if attempts != [sequence]:
+        attempts.append(sequence)
+    return attempts or [sequence]
+
+
+def decode_frames(timings: list[int]) -> list[dict[str, Any]]:
+    """Decode a received train into every command frame it matches."""
+    sequence = to_microseconds(timings)
+    if len(sequence) < _MIN_FRAME_PULSES:
+        return []
+    for attempt in _attempts(sequence):
+        decoded = _run_decoders(attempt, _COMMAND_DECODERS)
+        if decoded:
+            return decoded
+    return []
+
+
 def decode_sensor_frames(timings: list[int]) -> list[dict[str, Any]]:
     """Decode a received train into every sensor reading it matches."""
     sequence = to_microseconds(timings)
-    if len(sequence) < 12:
+    if len(sequence) < _MIN_FRAME_PULSES:
         return []
     decoded: list[dict[str, Any]] = []
-    for decoder in _SENSOR_DECODERS:
-        try:
-            frame = decoder(sequence)
-        except Exception:  # noqa: BLE001 - a decoder must never break the listener
-            _LOGGER.debug("Decoder %s failed", decoder.__name__, exc_info=True)
-            continue
-        if frame:
-            decoded.append(frame)
+    for attempt in _attempts(sequence):
+        for frame in _run_decoders(attempt, _SENSOR_DECODERS):
+            if frame not in decoded:
+                decoded.append(frame)
     return decoded

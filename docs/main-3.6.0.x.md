@@ -385,3 +385,33 @@ on a busy band and stays useful to users who want to report an unknown code.
 
 This release changes no decoding; it exists so the real slicer output can be
 compared with what each protocol decoder expects.
+
+## 3.6.0.10 — decode what a receiver actually hands over
+
+3.6.0.9 made the pulse train a receiver reports visible, and one look at a real
+train (Duo transmits, RTL-SDR hub receives) showed the decoders were written
+for an idealised capture.  Four things changed, all of them in
+`rf_protocols.py`:
+
+* **Repeats are decoded one at a time.** A remote sends its frame four times and
+  the transport joins the repeats with a gap of a few milliseconds.  `_segments`
+  splits the train there and each decoder sees a frame-sized train, with the
+  unsplit train as a last resort for frames whose own preamble holds a space
+  that long (a KP100 does).
+* **10 us pulses are folded away.** No OOK receiver resolves them, so
+  `to_microseconds` folds anything under 100 us into its neighbours: x10's start
+  code arrives as one 8.7 ms mark and one 4.4 ms space, hasta's preamble as
+  4.9 ms and 1.6 ms, and a KP100 bit as one 3.0 ms pulse.  The encoders' frames
+  go through the same folding, so an ideal frame and a real train are the same
+  shape — which is why the round-trip tests still cover both.
+* **A frame has to end the transmission.** `_fills` requires a decoded frame to
+  reach the end of its repeat (or a pause that ends it).  An arctech code switch
+  no longer decodes inside a doorbell press, and a UPM frame no longer decodes
+  inside a risingsun one.
+* **Truncation and stretch are tolerated where they are real.** A capture may
+  lose the trailing space of a frame (the repeat gap replaces it), the last
+  pulse of a burst is stretched by the receiver, and an ecosavers frame only
+  decodes with its preamble (its alphabet is within a third of arctech's).
+
+The offline suite round-trips every protocol through this path, and the
+captures from the SDR hub replay through it as well.

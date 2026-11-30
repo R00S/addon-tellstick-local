@@ -1,6 +1,6 @@
 ---
 name: TellStick Local
-version: 3.6.0.9
+version: 3.6.0.10
 slug: tellsticklive
 image: ghcr.io/r00s/tellsticklive/{arch}
 description: TellStick and TellStick Duo local service (no cloud)
