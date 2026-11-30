@@ -190,6 +190,7 @@
           "manage_device": "Edit a device",
           "remove_devices": "Remove multiple devices",
           "manage_ignored": "Manage ignored devices",
+          "clear_ignored": "Clear all ignored devices",
           "rf_receivers": "RF receivers"
         },
         "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#5-pairing-devices"
@@ -308,6 +309,7 @@
     "abort": {
       "no_devices": "No devices to manage.",
       "no_ignored": "No ignored devices.",
+      "ignored_cleared": "Cleared all ignored devices. They can be detected again when they send an RF signal.",
       "teach_sent": "Learn signal sent successfully! If the receiver was in learn mode, it should now be paired.",
       "device_moved": "Device moved successfully. Both TellStick instances will reload to apply the change.",
       "mirror_no_settings": "This TellStick is configured as a mirror — it inherits all settings from the primary entry. To change settings, open the primary TellStick entry instead."

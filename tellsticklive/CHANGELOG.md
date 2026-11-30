@@ -8,6 +8,22 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.6.0.11
+
+### New
+
+- **Clear all ignored devices, in one click.** Removing a device ticks "also
+  ignore" by default, so emptying a hub also blacklists every code it had on
+  it and nothing ever shows up there again. Options → **Clear all ignored
+  devices** now drops that whole list in one click, so the next signal is
+  detected again — no restart needed.
+
+### After updating
+
+Restart Home Assistant. If a hub has stopped detecting anything, open it in
+**Settings → Devices & services → TellStick Local → Configure** and choose
+**Clear all ignored devices**.
+
 ## 3.6.0.10
 
 ### Fixed

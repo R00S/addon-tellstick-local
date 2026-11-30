@@ -416,3 +416,26 @@ for an idealised capture.  Four things changed, all of them in
 The offline suite round-trips every protocol through this path, and
 `tests/test_rf_captures.py` replays eleven trains the SDR hub actually
 reported (one per family) so the shapes above stay covered.
+
+## 3.6.0.11 — one-click "clear all ignored"
+
+Both remove screens (`remove_devices` and `delete_device`) declare
+`vol.Required("ignore", default=True)`, and removing a device card ignores its
+UID as well.  So "remove every device on this hub" also permanently blacklists
+every UID on it: `_auto_add_device`, `_fire_device_discovery` and
+`_handle_sensor_event` all return early on `uid in ignored_uids`, and nothing
+can ever be detected again.  That is exactly the state found when the receive
+path looked broken — `signals_heard: 190`, `codes_decoded: 77`, but
+`devices: 0`, `sensors: 0`, `ignored_count: 6`.
+
+The options flow gains `async_step_clear_ignored`, shown as **Clear all ignored
+devices** next to **Manage ignored devices** whenever the list is non-empty.
+It empties `ignored_uids` and also clears the runtime memory that would still
+swallow the next signal (`_discovered_uids`, the `sensor_{id}` dedup key,
+`_discovered_protocol_models`, `_last_discovery_fire_time`), then saves the
+options and aborts with `ignored_cleared`.  Nothing else in the entry depends
+on the list, so no reload is required.
+
+Un-ignoring a single device already reset that state (`async_step_manage_ignored`);
+this is the same reset for the whole list.  The default-ticked ignore box is
+unchanged — this release makes the state it creates reversible in one click.

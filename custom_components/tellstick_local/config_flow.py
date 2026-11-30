@@ -1730,6 +1730,7 @@ class TellStickLocalOptionsFlow(config_entries.OptionsFlow):
             menu_options.append("remove_devices")
         if ignored:
             menu_options.append("manage_ignored")
+            menu_options.append("clear_ignored")
         if self.config_entry.data.get(CONF_BACKEND) == BACKEND_RF:
             menu_options.append("rf_receivers")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
@@ -2595,6 +2596,59 @@ class TellStickLocalOptionsFlow(config_entries.OptionsFlow):
                 }
             ),
         )
+
+    async def async_step_clear_ignored(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Forget every ignored device, in one click.
+
+        Both remove screens tick "also ignore" by default, so clearing a hub
+        leaves every removed UID in ``ignored_uids`` and every receive path
+        skips it for good.  That makes "remove everything and see what this
+        receiver hears" impossible to test: nothing can be detected again.
+        This drops the whole list, and the runtime dedup state that would
+        otherwise still swallow the first signal, so the next transmission is
+        treated like one on a fresh hub.
+        """
+        ignored = dict(self.config_entry.options.get(CONF_IGNORED_UIDS, {}))
+        if not ignored:
+            return self.async_abort(reason="no_ignored")
+
+        new_options = dict(self.config_entry.options)
+        new_options[CONF_IGNORED_UIDS] = {}
+
+        # The ignore list is not the only memory of these UIDs: the running
+        # entry also remembers what it has already reported this session and
+        # how recently it saw each protocol+model.  Clear both, exactly like
+        # un-ignoring a single device does.
+        entry_data = self.hass.data.get(DOMAIN, {}).get(
+            self.config_entry.entry_id
+        )
+        if entry_data is not None:
+            discovered: set[str] = entry_data.get("_discovered_uids", set())
+            seen_proto_models: dict[str, float] = entry_data.get(
+                "_discovered_protocol_models", {}
+            )
+            for uid in ignored:
+                discovered.discard(uid)
+                parts = uid.split("_", 2)
+                if uid.startswith("sensor_"):
+                    # The discovery flow dedups sensors by sensor_{id}.
+                    if len(parts) >= 2:
+                        discovered.discard(f"sensor_{parts[1]}")
+                elif len(parts) >= 2:
+                    seen_proto_models.pop(f"{parts[0]}_{parts[1]}", None)
+            entry_data["_last_discovery_fire_time"] = 0.0
+
+        _LOGGER.info(
+            "Cleared %d ignored device(s) on %s — they can be detected again",
+            len(ignored),
+            self.config_entry.title,
+        )
+        self.hass.config_entries.async_update_entry(
+            self.config_entry, options=new_options
+        )
+        return self.async_abort(reason="ignored_cleared")
 
 
 _SubentryBase = ConfigSubentryFlow if ConfigSubentryFlow is not None else config_entries.OptionsFlow
