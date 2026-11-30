@@ -261,8 +261,21 @@ and `unit 2`), so the decoder was never the problem.
   the event loop, like every other backend's receive path.
 - The retry/resubscribe logic and the diagnostics counters from 3.6.0.5 stay.
 
-### Verified
+### Verified on the box (3.6.0.7)
 
-- Pending: press the arctech switches with 3.6.0.7 installed and confirm a
-  `tellstick_local_event` labelled `selflearning-switch` and an automatically
-  added device in the receiver-only hub.
+- Pressing `switch.lightbutton_vr_l` and `switch.button_vr_r` (Duo) produced
+  SDR-derived events: `arctech_selflearning-switch_30123030_1 turned_on` and
+  `..._30123030_2 turned_on`, alongside the Duo's own events.
+- Automatic add created both devices in the receiver-only hub
+  `TellStick RF (sdr 433 92 mhz rtl tcp ook receiver)` with a
+  `switch.tellstick_arctech_selflearning_switch_...` entity each.
+- `system_log` no longer contains the executor-thread error; the one remaining
+  "Could not subscribe" warning is the startup attempt before the SDR entry
+  loads, which the retry recovers from.
+
+### Still missing on the receive path
+
+- Sensor protocols (fineoffset, oregon, mandolyn) have no structural decoder in
+  `rf_decode.decode_candidates`, so a temperature sensor heard through a
+  receiver hub cannot produce a sensor entity yet. Through a TellStick they
+  work, because the hardware decodes them.
