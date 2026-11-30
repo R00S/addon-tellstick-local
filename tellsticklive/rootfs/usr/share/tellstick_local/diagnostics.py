@@ -100,5 +100,6 @@ async def async_get_config_entry_diagnostics(
             "signals_heard": listener.heard,
             "codes_decoded": listener.decoded,
             "last_event": listener.last_event,
+            "last_signal": listener.last_signal,
         }
     return result

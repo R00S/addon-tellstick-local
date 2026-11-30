@@ -370,3 +370,18 @@ box.
   `(raws, sensors)` and emits `SensorEvent`
 - `tests/test_rf_decode.py` — coverage above
 - `tellsticklive/CHANGELOG.md`, version 3.6.0.7 → 3.6.0.8
+
+## 3.6.0.9 — show the train a receiver actually reported
+
+Testing 3.6.0.8 over the air (Duo transmits, SDR hub receives) showed the
+decoders running blind: nothing in the integration records the durations a
+receiver delivers when a train does not decode, and Home Assistant's log is not
+reachable from here.  So `RfReceiverListener` now keeps `last_signal`
+(receiver, pulse count, durations, frequency, modulation) next to the existing
+counters, and `diagnostics.py` exposes it as `rf_receivers.last_signal`.
+
+It is bounded (600 pulses) and holds only the last train, so it costs nothing
+on a busy band and stays useful to users who want to report an unknown code.
+
+This release changes no decoding; it exists so the real slicer output can be
+compared with what each protocol decoder expects.

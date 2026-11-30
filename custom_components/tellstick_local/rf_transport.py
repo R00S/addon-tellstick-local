@@ -390,6 +390,11 @@ class RfReceiverListener:
         self.heard = 0
         self.decoded = 0
         self.last_event: dict[str, Any] | None = None
+        # The raw train of the last signal heard, whether or not it decoded.
+        # A receiver's slicer is the one thing this integration cannot see,
+        # so "it hears my remote but names nothing" is only diagnosable when
+        # the durations are visible somewhere.  Bounded: a capture is short.
+        self.last_signal: dict[str, Any] | None = None
 
     # -- lifecycle -----------------------------------------------------
     async def async_start(self) -> None:
@@ -506,6 +511,14 @@ class RfReceiverListener:
             return
         if not _on_our_band(signal):
             return
+
+        self.last_signal = {
+            "receiver": entity_id,
+            "pulses": len(timings),
+            "timings": timings[:600],
+            "frequency": getattr(signal, "frequency", None),
+            "modulation": str(getattr(signal, "modulation", "") or ""),
+        }
 
         events, sensors = self._decode(timings)
         if not events and not sensors:

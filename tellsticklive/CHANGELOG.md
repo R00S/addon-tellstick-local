@@ -8,6 +8,16 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.6.0.9
+
+### New
+
+- **Diagnostics show the last signal a receiver heard.** Settings → Devices &
+  services → TellStick Local → Download diagnostics now includes
+  `rf_receivers.last_signal`: the raw durations a receiver reported, whether or
+  not they decoded. That is the one thing this app cannot see for itself, so
+  it is also what a report about "it hears my remote but names nothing" needs.
+
 ## 3.6.0.8
 
 ### New
