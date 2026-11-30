@@ -259,6 +259,15 @@ class RfController:
         self, device_id: Any, method: str, param: Any = None
     ) -> int:
         """Encode one command for one device and transmit it."""
+        if not self.transmitter:
+            # A hub may be a receiver only (an SDR hears and sends nothing),
+            # so say why the command went nowhere instead of raising.
+            _LOGGER.warning(
+                "RF hub %s has no transmitter, so %s was not sent",
+                self.title, method,
+            )
+            return -1
+
         if not isinstance(device_id, dict):
             _LOGGER.warning(
                 "RF %s: no protocol parameters for %s (device map not built?)",

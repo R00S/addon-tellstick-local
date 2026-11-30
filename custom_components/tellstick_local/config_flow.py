@@ -918,39 +918,60 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_rf(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Set up an entry that sends through a system RF transmitter.
+        """Set up a hub that is a Home Assistant radio_frequency device.
 
-        The list comes from Home Assistant's radio_frequency platform, so any
-        provider works: ESPHome, Broadlink, a third-party proxy, or something
-        written later.  Nothing here names a provider.
+        A radio_frequency provider may transmit, receive, or both: an SDR only
+        hears, a Broadlink only sends, an ESPHome CC1101 does both.  So either
+        half is enough to add the hub, and a hub that only receives is a hub
+        like any other — it decodes what it hears into devices.
+
+        Both lists come from Home Assistant's radio_frequency platform, so any
+        provider works, including one written later.  Nothing here names a
+        provider.
         """
+        errors: dict[str, str] = {}
         transmitters = await async_list_transmitters(self.hass)
-        if not transmitters:
-            return self.async_abort(reason="no_transmitters")
         receivers = await async_list_receivers(self.hass)
+        if not transmitters and not receivers:
+            return self.async_abort(reason="no_transmitters")
 
         if user_input is not None:
-            transmitter = user_input[CONF_RF_TRANSMITTER]
-            await self.async_set_unique_id(f"rf:{transmitter}")
-            self._abort_if_unique_id_configured()
-            label = transmitter.split(".", 1)[-1].replace("_", " ")
-            return await self._async_create_or_mirror(
-                title=f"TellStick RF ({label})",
-                data={
-                    CONF_BACKEND: BACKEND_RF,
-                    CONF_RF_TRANSMITTER: transmitter,
-                    CONF_RF_RECEIVERS: user_input.get(CONF_RF_RECEIVERS, []),
-                },
-                options={CONF_DEVICES: {}},
-            )
+            transmitter = user_input.get(CONF_RF_TRANSMITTER) or ""
+            chosen = [r for r in user_input.get(CONF_RF_RECEIVERS) or [] if r]
+            if not transmitter and not chosen:
+                # A hub with neither half has nothing to do.
+                errors["base"] = "no_transmitter_or_receiver"
+            else:
+                if transmitter:
+                    await self.async_set_unique_id(f"rf:{transmitter}")
+                else:
+                    await self.async_set_unique_id(
+                        "rf:rx:" + ",".join(sorted(chosen))
+                    )
+                self._abort_if_unique_id_configured()
+                label = (
+                    transmitter.split(".", 1)[-1].replace("_", " ")
+                    if transmitter
+                    else ", ".join(
+                        receiver.split(".", 1)[-1].replace("_", " ")
+                        for receiver in chosen
+                    )
+                )
+                return await self._async_create_or_mirror(
+                    title=f"TellStick RF ({label})",
+                    data={
+                        CONF_BACKEND: BACKEND_RF,
+                        CONF_RF_TRANSMITTER: transmitter,
+                        CONF_RF_RECEIVERS: chosen,
+                    },
+                    options={CONF_DEVICES: {}},
+                )
 
-        schema: dict[Any, Any] = {
-            vol.Required(CONF_RF_TRANSMITTER, default=transmitters[0]): EntitySelector(
+        schema: dict[Any, Any] = {}
+        if transmitters:
+            schema[vol.Optional(CONF_RF_TRANSMITTER)] = EntitySelector(
                 EntitySelectorConfig(include_entities=transmitters)
-            ),
-        }
-        # Receiving is optional and experimental: an entry works as a sender
-        # with no receiver at all.
+            )
         if receivers:
             schema[vol.Optional(CONF_RF_RECEIVERS, default=[])] = EntitySelector(
                 EntitySelectorConfig(
@@ -962,6 +983,7 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="rf",
             data_schema=vol.Schema(schema),
+            errors=errors,
         )
 
     async def async_step_duo(

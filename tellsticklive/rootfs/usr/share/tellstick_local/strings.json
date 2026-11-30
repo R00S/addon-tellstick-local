@@ -67,7 +67,7 @@
         "menu_options": {
           "duo": "TellStick Duo (USB — connected to HAOS via the TellStick Local app)",
           "net": "TellStick Net / ZNet (connected via Wi-Fi or Ethernet)",
-          "rf": "Radio frequency transmitter (no TellStick — send through another integration)"
+          "rf": "Radio frequency device (no TellStick — send and/or receive through Home Assistant)"
         }
       },
       "duo": {
@@ -152,21 +152,22 @@
         }
       },
       "rf": {
-        "title": "Radio frequency transmitter",
-        "description": "Pick the transmitter this entry should send through. Any transmitter Home Assistant lists for 433.92 MHz OOK works: an ESPHome CC1101, a Broadlink RM4 Pro or a third-party proxy. Devices are added exactly as on a TellStick; this integration supplies the protocol. Optionally pick RF receivers: codes heard on them are decoded and update your devices. Receiving is experimental.",
+        "title": "Radio frequency device",
+        "description": "Add a hub that is any Home Assistant radio_frequency device for 433.92 MHz OOK: an RTL-SDR that only receives, a Broadlink that only sends, an ESPHome CC1101 that does both, or a provider that does not exist yet. Pick whichever halves the device has — a hub with only a receiver is a hub like any other and decodes what it hears into devices. Devices are added exactly as on a TellStick; this integration supplies the protocol.",
         "data": {
           "rf_transmitter": "Transmitter",
           "rf_receivers": "Receivers"
         },
         "data_description": {
-          "rf_transmitter": "Only transmitters that support 433.92 MHz OOK are listed.",
-          "rf_receivers": "Optional. Only radio_frequency receivers are listed. Leave empty to send only."
+          "rf_transmitter": "Only transmitters that support 433.92 MHz OOK are listed. Leave empty when the device only receives.",
+          "rf_receivers": "Only radio_frequency receivers are listed. Leave empty when the device only sends. Receiving is experimental."
         }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to the TellStick daemon. Check that the app is running and the host/ports are correct.",
-      "unknown": "Unexpected error. See logs for details."
+      "unknown": "Unexpected error. See logs for details.",
+      "no_transmitter_or_receiver": "Pick a transmitter, a receiver, or both."
     },
     "abort": {
       "already_configured": "This TellStick daemon is already configured.",

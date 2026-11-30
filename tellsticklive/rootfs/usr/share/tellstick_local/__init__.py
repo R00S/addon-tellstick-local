@@ -6,6 +6,7 @@ import json
 import logging
 import pathlib
 import time
+from collections.abc import Callable
 from typing import Any
 
 import voluptuous as vol
@@ -538,6 +539,37 @@ async def _import_app_configured_devices(
 # Mirror / range extender helpers
 # ---------------------------------------------------------------------------
 
+def _entry_receivers(entry: ConfigEntry) -> list[str]:
+    """Return the radio_frequency receivers this hub was set up with."""
+    chosen = entry.options.get(CONF_RF_RECEIVERS)
+    if chosen is None:
+        chosen = entry.data.get(CONF_RF_RECEIVERS) or []
+    return [receiver for receiver in chosen or [] if receiver]
+
+
+async def _start_receiver_listener(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    devices: Callable[[], dict[str, Any]],
+    emit: Callable[[Any], None],
+) -> None:
+    """Hear codes on the radio_frequency receivers this hub was set up with.
+
+    A hub is one device: a TellStick with its own radio, or a radio_frequency
+    device that only sends, only receives, or does both.  This listener is the
+    ears of the ones that receive; the decoded codes then take the same event
+    path a TellStick's own radio uses.
+    """
+    chosen_receivers = _entry_receivers(entry)
+    if not chosen_receivers:
+        return
+    receiver_listener = RfReceiverListener(
+        hass, chosen_receivers, devices, emit
+    )
+    await receiver_listener.async_start()
+    entry.async_on_unload(receiver_listener.async_stop)
+
+
 async def _register_mirror_devices(
     primary_entry: ConfigEntry,
     mirror_backend: str,
@@ -731,6 +763,17 @@ async def _setup_mirror_entry(
         controller.add_raw_packet_callback(_mirror_raw_packet_callback)
 
     controller.start_event_listener()
+
+    # A mirror need not have the same capabilities as the hub it mirrors.  It
+    # may hear through receivers the primary has none of, so what this mirror
+    # receives updates the primary's devices, exactly like its own radio does.
+    await _start_receiver_listener(
+        hass,
+        entry,
+        lambda: primary_entry.options.get(CONF_DEVICES, {}),
+        lambda received: _handle_event(hass, primary_entry, received),
+    )
+
     if isinstance(controller, TellStickController):
         _reload_when_telldusd_returns(hass, entry, controller)
 
@@ -1089,25 +1132,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     controller.start_event_listener()
 
-    # An RF entry owns no radio of its own, so hearing the air means listening
-    # to receivers the user picked from Home Assistant's radio_frequency
-    # platform.  Decoded codes go through the same event path a TellStick uses,
-    # which is why devices, automations and device triggers need no special
-    # case.  Receivers are read live from the entry, so a device added while
-    # the listener runs is matched immediately.
-    if backend == BACKEND_RF:
-        chosen_receivers = entry.options.get(CONF_RF_RECEIVERS)
-        if chosen_receivers is None:
-            chosen_receivers = entry.data.get(CONF_RF_RECEIVERS) or []
-        if chosen_receivers:
-            receiver_listener = RfReceiverListener(
-                hass,
-                chosen_receivers,
-                lambda: entry.options.get(CONF_DEVICES, {}),
-                lambda received: _handle_event(hass, entry, received),
-            )
-            await receiver_listener.async_start()
-            entry.async_on_unload(receiver_listener.async_stop)
+    # A hub hears through its own radio and, when it was set up as a
+    # radio_frequency device that receives, through those receivers.  A hub
+    # that only receives has no radio of its own, so this is where its codes
+    # come from.  Decoded codes go through the same event path a TellStick
+    # uses, which is why devices, automations and device triggers need no
+    # special case.  Receivers are read live from the entry, so a device added
+    # while the listener runs is matched immediately.
+    await _start_receiver_listener(
+        hass,
+        entry,
+        lambda: entry.options.get(CONF_DEVICES, {}),
+        lambda received: _handle_event(hass, entry, received),
+    )
 
     if isinstance(controller, TellStickController):
         _reload_when_telldusd_returns(hass, entry, controller)

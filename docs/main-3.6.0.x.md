@@ -139,3 +139,51 @@ consulted for receivers; the unused constants are gone.
   the decoder is untouched by this fix.
 - Not verified in the GUI: the app on the box still runs 3.6.0.1, so the new
   picker has to be built and installed before the list can be seen there.
+
+## 3.6.0.3 — a hub may be a receiver only
+
+**Branch:** `main` · **Date:** 2026-11-30
+**Type:** fix (behaviour)
+
+A hub is a device: a TellStick, or any Home Assistant `radio_frequency`
+device. Such a device may transmit only (a Broadlink), receive only (an
+RTL-SDR), or do both (a TellStick Duo, an ESPHome CC1101) — and new 433 MHz
+devices keep appearing, so the integration must not assume which halves exist.
+The add flow did assume: it was "Radio frequency transmitter", required a
+transmitter, and aborted with `no_transmitters` when none existed, so an SDR
+could never be added as a hub of its own and a user with only a Duo had no way
+to bring one in from the GUI.
+
+### Fix
+
+- `async_step_rf` offers whatever the platform lists: transmitter, receivers
+  (multiple), or both. Either half is enough; submitting neither sets
+  `no_transmitter_or_receiver` instead of creating a hub that can do nothing.
+- A receiver-only hub gets the unique id `rf:rx:<receivers>` (a transmitter hub
+  keeps `rf:<transmitter>`), so two receiver-only hubs on different receivers
+  coexist and a repeat of the same one is refused.
+- `RfController._send` returns -1 with a warning when the hub has no
+  transmitter, instead of calling the platform with an empty entity id.
+- `async_setup_entry` starts `RfReceiverListener` from the entry's receivers
+  for every backend, so a receiver-only hub hears. Mirrors start one too
+  (`_setup_mirror_entry`), feeding the primary's devices: a mirror need not
+  match its parent's capabilities, so it can complement what the parent lacks
+  as well as extend its range.
+- `strings.json` (and its three copies): the step is now "Radio frequency
+  device", the menu entry says send and/or receive, and the field help states
+  that either side may be left empty.
+
+### Not changed
+
+- TellStick Duo/Net hubs still hear through their own radio only; receivers
+  are a property of the hub device, and the add flow for those backends did
+  not gain a receivers field.
+- Devices of a receiver-only hub cannot be commanded; they report what was
+  heard. Sending logs the warning above and does nothing.
+
+### Verification
+
+- `pyflakes` clean on the changed modules; `python -m compileall` passes;
+  `python tests/test_rf_decode.py` ALL PASSED (decoder untouched).
+- Not yet verified on the box: the flow needs 3.6.0.3 built and installed, then
+  "Add hub → Radio frequency device" with only the SDR receiver selected.
