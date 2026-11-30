@@ -2786,6 +2786,13 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                     entry, options=new_options
                 )
                 (entry_data or {}).setdefault("_discovered_uids", set()).add(uid)
+                if target and target in learned:
+                    # The entity already exists and was built from the codes it
+                    # had then; a second button only lives in the store, so the
+                    # entry has to reload for the entity to hold both.
+                    self.hass.async_create_task(
+                        self.hass.config_entries.async_reload(entry.entry_id)
+                    )
                 synthetic = RawDeviceEvent(
                     raw=(
                         "class:command;protocol:luxorparts;"

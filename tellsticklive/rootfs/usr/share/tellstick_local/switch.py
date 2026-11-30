@@ -6,6 +6,7 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -372,7 +373,16 @@ class TellStickSwitch(TellStickEntity, SwitchEntity):
             "LX raw TX: uid=%s variant=%s action=%s code=0x%x bytes=%d",
             self._device_uid, variant, action, code, len(raw_cmd),
         )
-        result = await self._controller.send_raw_command(raw_cmd)
+        try:
+            result = await self._controller.send_raw_command(raw_cmd)
+        except HomeAssistantError as err:
+            # A hub that only receives has no transmitter to send through; the
+            # entity still follows what it hears, so a send that cannot happen
+            # must not turn a state change into a service error.
+            _LOGGER.warning(
+                "LX raw TX: %s could not be sent (%s)", self._device_uid, err
+            )
+            return
         # telldusd waits only ~25 ms for firmware ACK, but RF transmission
         # takes ~400+ ms.  Result -5 (TELLSTICK_ERROR_COMMUNICATION) means
         # the ACK timed out — the hardware still transmits successfully.

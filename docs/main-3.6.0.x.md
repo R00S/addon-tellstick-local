@@ -472,3 +472,19 @@ must hold that code to transmit it, and only the learn flow stores it.
 `tests/test_rf_luxorparts.py` cuts the transmitted bytes into timings (with the
 2 ms inter-packet pause) and round-trips every shape, and checks that arctech
 and everflourish frames are not mistaken for Luxorparts.
+
+## 3.6.0.13 — the learned pair, and a receive-only hub
+
+Two gaps 3.6.0.12 left, both found by driving it on the box.
+
+* Learning a second button into an existing learned device changed
+  `options["luxorparts_learned"]` and the device's `codes`, but the switch
+  entity was built when the device was created and kept only the first code —
+  so one direction silently did nothing (no code → warn → state still set).
+  The learn step now reloads the entry when it adds a button to an existing
+  device, which rebuilds the entity from the stored pair.
+* `switch._send_luxorparts_raw()` called `send_raw_command()` without a guard.
+  A hub that only receives (the SDR hub) has no transmitter, so `turn_off`
+  raised `HomeAssistantError` and the service returned 400 even though the
+  entity only needed to follow what it hears. The send is now caught and
+  logged, and the state change stands.
