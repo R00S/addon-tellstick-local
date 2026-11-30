@@ -564,3 +564,18 @@ test switch showed up in the registry as `switch.lx_pair_v18` with
 now dispatched as `SIGNAL_LX_CODES_UPDATED` (`{uid, codes, name}`) and
 `TellStickSwitch._handle_lx_codes` replaces `self._lx_codes` in place, which is
 all the send path needs.
+
+## 3.6.0.20 — disabled by integration, not by the user
+
+The Duo entry carries `pref_disable_new_entities: true`, and Home Assistant
+registers every entity created for such an entry with
+`disabled_by: integration`.  Those entities are never added to the state
+machine, so the learned switch existed in the entity registry
+(`switch.lx_pair_v18`, `switch.lx_pair_v19`) and in the device page but not in
+`/api/states` — which reads as "the device was not created".
+
+`switch._claim_entity_enabled()` claims the registry entry with
+`disabled_by=None` before `async_add_entities()`, both for stored devices at
+setup and for devices arriving through `SIGNAL_NEW_DEVICE`, and re-enables an
+entity an earlier build left disabled.  This mirrors what
+`radio_frequency._register_enabled()` already does for the transmitter.

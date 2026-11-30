@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import slugify
 
 from .client import DeviceEvent, RawDeviceEvent, TellStickController
 from .const import (
@@ -99,6 +100,42 @@ def _remove_stale_switch(
         ent_reg.async_remove(entity_id)
 
 
+def _claim_entity_enabled(
+    ent_reg: er.EntityRegistry,
+    entry: ConfigEntry,
+    device_uid: str,
+    name: str,
+) -> None:
+    """Register this device's switch as enabled before it is added.
+
+    Home Assistant registers an entity of a config entry whose
+    ``pref_disable_new_entities`` is set as ``disabled_by=integration``.  Such
+    an entity never enters the state machine, so a device added while that
+    preference is on would silently never appear.  Claiming the registry entry
+    with ``disabled_by=None`` keeps it enabled, and an entry left disabled by
+    an earlier build is switched back on.
+    """
+    unique_id = f"{entry.entry_id}_{device_uid}"
+    entity_id = ent_reg.async_get_entity_id("switch", DOMAIN, unique_id)
+    if entity_id is None:
+        ent_reg.async_get_or_create(
+            "switch",
+            DOMAIN,
+            unique_id,
+            config_entry=entry,
+            disabled_by=None,
+            suggested_object_id=slugify(name),
+        )
+        return
+    registry_entry = ent_reg.async_get(entity_id)
+    if (
+        registry_entry is not None
+        and registry_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    ):
+        _LOGGER.info("Re-enabling disabled switch %s", entity_id)
+        ent_reg.async_update_entity(entity_id, disabled_by=None)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -127,6 +164,12 @@ async def async_setup_entry(
                 _remove_stale_switch(ent_reg, entry.entry_id, device_uid)
             continue
         known.add(device_uid)
+        _claim_entity_enabled(
+            ent_reg,
+            entry,
+            device_uid,
+            device_cfg.get(CONF_DEVICE_NAME, f"TellStick {device_uid}"),
+        )
         stored_entities.append(
             TellStickSwitch(
                 entry_id=entry.entry_id,
@@ -187,6 +230,7 @@ async def async_setup_entry(
             return
         known.add(uid)
         name = stored.get(CONF_DEVICE_NAME) or f"TellStick {uid}"
+        _claim_entity_enabled(ent_reg, entry, uid, name)
         entity = TellStickSwitch(
             entry_id=entry.entry_id,
             device_uid=uid,

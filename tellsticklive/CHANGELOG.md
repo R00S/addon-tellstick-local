@@ -8,6 +8,19 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.6.0.20
+
+### Fixed
+
+- **New switches appear even when the entry is set to not enable new
+  entities.** Home Assistant registers such entities as disabled by the
+  integration, so a learned or newly discovered device was created but never
+  showed up. The switch entity is now claimed as enabled before it is added.
+
+### After updating
+
+Restart Home Assistant. Devices added while the entity was hidden will appear.
+
 ## 3.6.0.19
 
 ### Fixed
