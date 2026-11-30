@@ -629,8 +629,12 @@ class RfReceiverListener:
         # telldus encoder can match.  A learned code is ground truth.
         learned = self.learned() if callable(self.learned) else self.learned
         luxor = match_luxorparts(timings, devices or {}, learned or {})
-        if luxor is not None and luxor.get("uid"):
-            uid = str(luxor["uid"])
+        if luxor is not None:
+            # A code no device claims still becomes an event: pressing a remote
+            # has to surface somewhere, and the UID carries the code itself so
+            # discovery can offer it for adding.
+            code = int(luxor["code"])
+            uid = str(luxor.get("uid") or f"luxorparts_learned_{code:x}")
             config = (
                 (devices or {}).get(uid)
                 or (learned or {}).get(uid)
@@ -642,9 +646,10 @@ class RfReceiverListener:
                     "model": "selflearning",
                     "house": config.get("house", ""),
                     "unit": config.get("unit", ""),
-                    "method": luxor.get("method", ""),
+                    "method": luxor.get("method", "") or "turnon",
                 }
             )
+            raw = f"{raw}code:{code << 3};"
             return [f"_device_uid:{uid};{raw}"], decode_sensors(timings)
 
         for uid, method, level in match_devices(timings, devices or {}):

@@ -2082,15 +2082,11 @@ def _process_unknown_event(
     # arctech signals as sartano phantoms; this is the simplest workaround.
     protocol = params.get("protocol", "")
     if protocol == "luxorparts":
-        # A Luxorparts code carries no house/unit, and a device made from one
-        # must hold the code itself to be able to send it.  Only the learn
-        # flow stores that, so an unknown code is left for it instead of
-        # becoming a switch that cannot transmit.
-        _LOGGER.info(
-            "Heard unlearned Luxorparts code %s — add it with 'Learn from a "
-            "remote'",
-            device_uid,
-        )
+        # A Luxorparts code carries no house/unit: the code *is* the identity,
+        # and which button it is (ON or OFF) can only be answered by the user.
+        # So a press raises a discovery card instead of being auto-added, even
+        # with automatic add on.
+        _fire_device_discovery(hass, entry, device_uid, params)
         return
     if protocol == "sartano":
         detect_sartano = entry.options.get(
@@ -2176,6 +2172,7 @@ def _fire_device_discovery(
                 "model": model,
                 "house": params.get("house", ""),
                 "unit": params.get("unit", params.get("code", "")),
+                "code": params.get("code", ""),
                 "entry_id": entry.entry_id,
                 "type": "device",
             },

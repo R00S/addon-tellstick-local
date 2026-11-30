@@ -488,3 +488,16 @@ Two gaps 3.6.0.12 left, both found by driving it on the box.
   raised `HomeAssistantError` and the service returned 400 even though the
   entity only needed to follow what it hears. The send is now caught and
   logged, and the state change stands.
+
+## 3.6.0.14 — a press has to show up somewhere
+
+3.6.0.12 decoded unknown Luxorparts frames but kept them in the listener's
+`luxorparts` ring only, so pressing a physical remote created nothing to look
+at. The receiver now emits the event for a code no device claims, with the code
+in the raw frame, and the UID `luxorparts_learned_<code>`; the unknown-device
+path turns that into an `integration_discovery` flow titled after the code.
+
+Automatic add is bypassed for this protocol on purpose. House and unit carry no
+meaning here and an OFF code is indistinguishable from an ON one, so the add
+card asks which button was pressed and stores that mapping; the code is then
+replayed exactly.

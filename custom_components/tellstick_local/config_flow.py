@@ -1218,6 +1218,9 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         dev_type = discovery_info.get("type", "device")
         if dev_type == "sensor":
             title = f"Sensor {discovery_info.get('sensor_id', '')} ({protocol}/{model})"
+        elif protocol == "luxorparts":
+            # No house/unit: the code a remote sent is the whole identity.
+            title = f"Luxorparts code {discovery_info.get('code', '')}"
         else:
             house = discovery_info.get("house", "")
             unit = discovery_info.get("unit", "")
@@ -1239,6 +1242,8 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 info.get("data_type", 0), "sensor"
             )
             default_name = f"TellStick sensor {sensor_id} {suffix}"
+        elif info.get("protocol") == "luxorparts":
+            default_name = f"Luxorparts {info.get('code', '')}"
         else:
             default_name = f"TellStick {info['device_uid']}"
 
@@ -1270,6 +1275,65 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
                 return self.async_abort(reason="device_ignored")
             name = user_input.get("name", default_name)
+
+            if info.get("protocol") == "luxorparts":
+                # The code itself is what gets stored and replayed; which
+                # button it is comes from the user, because the frame does not
+                # say whether a code turns the device on or off.
+                try:
+                    code = int(info.get("code") or 0)
+                except (TypeError, ValueError):
+                    return self.async_abort(reason="not_found")
+                action = "on" if user_input.get("button", "on") == "on" else "off"
+                learned = dict(entry.options.get(CONF_LX_LEARNED, {}))
+                pair = {
+                    "name": name,
+                    "on": None,
+                    "off": None,
+                    "added": time.strftime("%Y-%m-%d %H:%M:%S"),
+                }
+                pair[action] = code
+                learned_uid = luxorparts_learned_uid(pair)
+                if learned_uid in entry.options.get(CONF_DEVICES, {}):
+                    return self.async_abort(reason="already_added")
+                learned[learned_uid] = pair
+                devices = dict(entry.options.get(CONF_DEVICES, {}))
+                devices[learned_uid] = {
+                    CONF_DEVICE_NAME: name,
+                    CONF_DEVICE_PROTOCOL: "luxorparts",
+                    CONF_DEVICE_MODEL: LX_LEARNED_MODEL,
+                    CONF_DEVICE_HOUSE: "",
+                    CONF_DEVICE_UNIT: "",
+                    CONF_DEVICE_ENCODING: "",
+                    "codes": {action: code},
+                    "params": {},
+                }
+                new_options = dict(entry.options)
+                new_options[CONF_DEVICES] = devices
+                new_options[CONF_LX_LEARNED] = learned
+                self.hass.config_entries.async_update_entry(
+                    entry, options=new_options
+                )
+                entry_data = self.hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+                (entry_data or {}).setdefault("_discovered_uids", set()).add(
+                    learned_uid
+                )
+                async_dispatcher_send(
+                    self.hass,
+                    SIGNAL_NEW_DEVICE.format(entry.entry_id),
+                    RawDeviceEvent(
+                        raw=(
+                            "class:command;protocol:luxorparts;"
+                            f"model:{normalize_rf_model(LX_LEARNED_MODEL)};"
+                            f"house:;unit:;method:turn{action};"
+                            f"_catalog_model:{LX_LEARNED_MODEL};"
+                            f"_device_uid:{learned_uid};"
+                        ),
+                        controller_id=0,
+                    ),
+                )
+                return self.async_abort(reason="device_added")
+
             replace_uid = user_input.get("replace_device", "")
 
             if replace_uid.startswith(_GROUP_PREFIX):
@@ -1590,6 +1654,13 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 schema_dict[
                     vol.Optional("replace_device", default="")
                 ] = vol.In(replace_options)
+
+        # A Luxorparts code is stored by the button it came from, so the form
+        # has to ask which one was pressed.
+        if info.get("protocol") == "luxorparts":
+            schema_dict[vol.Required("button", default="on")] = vol.In(
+                {"on": "The button that turns it ON", "off": "The button that turns it OFF"}
+            )
 
         # Ignore checkbox — at the bottom so add is the primary action
         schema_dict[vol.Optional("ignore", default=False)] = bool
