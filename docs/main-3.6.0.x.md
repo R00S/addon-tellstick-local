@@ -524,3 +524,13 @@ and the only button whose meaning is known for certain is the one just heard.
   a second button learned earlier changed the store but not the switch.
 * The discovery card carries `target`, so a card raised by an OFF press can be
   attached to the device it belongs to instead of creating a second one.
+
+## 3.6.0.16 — the mirror owns the ears
+
+A receiver added as a mirror of a TellStick lives on the mirror entry, while the
+devices it hears live on the primary. `luxorparts_capture` looked only at
+`hass.data[DOMAIN][entry][ENTRY_RECEIVER_LISTENER]`, which on the primary is
+absent, so the learn form always answered "nothing heard" while the mirror was
+holding the frames. `_luxorparts_frames()` now gathers the listeners of the
+entry itself, the entry it mirrors and the entries that mirror it, and the
+newest frame inside the window wins.

@@ -2761,11 +2761,32 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
     # Luxorparts: learned from its own remote
     # -----------------------------------------------------------------
 
+    def _luxorparts_frames(self, entry: ConfigEntry) -> list[dict[str, Any]]:
+        """Luxorparts frames heard by this hub or by a hub that mirrors it.
+
+        A mirror entry owns the receivers while its devices live on the
+        primary entry (and the other way round), so learning on either of them
+        has to look at both listeners: the remote is heard on one, the switch
+        being created belongs to the other.
+        """
+        related = {entry.entry_id}
+        mirror_of = entry.data.get(CONF_MIRROR_OF)
+        if mirror_of:
+            related.add(mirror_of)
+        for other in self.hass.config_entries.async_entries(DOMAIN):
+            if other.data.get(CONF_MIRROR_OF) == entry.entry_id:
+                related.add(other.entry_id)
+
+        frames: list[dict[str, Any]] = []
+        for entry_id in related:
+            entry_data = self.hass.data.get(DOMAIN, {}).get(entry_id) or {}
+            listener = entry_data.get(ENTRY_RECEIVER_LISTENER)
+            frames.extend(getattr(listener, "luxorparts", []) or [])
+        return sorted(frames, key=lambda frame: float(frame.get("at") or 0))
+
     def _luxorparts_capture(self, entry: ConfigEntry) -> dict[str, Any] | None:
-        """Newest Luxorparts frame this entry heard inside the learn window."""
-        entry_data = self.hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
-        listener = (entry_data or {}).get(ENTRY_RECEIVER_LISTENER)
-        for frame in reversed(getattr(listener, "luxorparts", []) or []):
+        """Newest Luxorparts frame heard inside the learn window."""
+        for frame in reversed(self._luxorparts_frames(entry)):
             if time.time() - float(frame.get("at") or 0) > _LX_LEARN_WINDOW:
                 continue
             return frame

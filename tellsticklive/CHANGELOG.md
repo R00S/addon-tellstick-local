@@ -8,6 +8,19 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.6.0.16
+
+### Fixed
+
+- **Learning on a hub whose receiver is a mirror finds the code.** The
+  receiver belongs to the mirror entry while the devices belong to the hub, so
+  the learn step looked at the wrong one and never heard anything.
+
+### After updating
+
+Restart Home Assistant. Learn a Luxorparts remote from the hub entry (Add
+device → by brand/by protocol → Luxorparts); both buttons are asked for.
+
 ## 3.6.0.15
 
 ### New
