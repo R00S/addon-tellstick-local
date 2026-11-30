@@ -413,5 +413,6 @@ for an idealised capture.  Four things changed, all of them in
   pulse of a burst is stretched by the receiver, and an ecosavers frame only
   decodes with its preamble (its alphabet is within a third of arctech's).
 
-The offline suite round-trips every protocol through this path, and the
-captures from the SDR hub replay through it as well.
+The offline suite round-trips every protocol through this path, and
+`tests/test_rf_captures.py` replays eleven trains the SDR hub actually
+reported (one per family) so the shapes above stay covered.
