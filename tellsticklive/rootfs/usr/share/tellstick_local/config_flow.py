@@ -101,6 +101,15 @@ from .const import (
     luxorparts_picker_pairs,
     normalize_rf_model,
 )
+from .rf_codes import parse_raw_timings
+from .rf_protocols_devices import (
+    PROTOCOL_SPECS,
+    RF_PROTOCOL_DEVICE,
+    RF_PROTOCOL_UID_PREFIX,
+    clean_params,
+    default_params,
+    validate_device,
+)
 from .rf_transport import (
     async_list_receivers,
     async_list_transmitters,
@@ -109,9 +118,22 @@ from .rf_transport import (
 from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
+    TextSelector,
+    TextSelectorConfig,
 )
 
 SUBENTRY_TYPE_DEVICE = "device"
+
+# Menu labels for the two RF entries that are not in the protocol catalogue.
+GENERIC_RF_IMPORT_LABEL = "Generic RF — import a .sub / RAW code (no recording)"
+RF_PROTOCOLS_LABEL = (
+    "RF protocol device — EV1527, PT2262, Hörmann, Marantec, Pilota Casa"
+)
+
+
+def _rf_code_selector() -> TextSelector:
+    """Return the multiline field used to paste a code file."""
+    return TextSelector(TextSelectorConfig(multiline=True))
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -3010,6 +3032,12 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                 # No codes to type in: this device is learned from its remote.
                 self._new_device = {CONF_DEVICE_NAME: user_input["name"]}
                 return await self.async_step_luxorparts_capture()
+            if self._device_type == GENERIC_RF_IMPORT_LABEL:
+                self._generic_rf_name = user_input["name"]
+                return await self.async_step_generic_rf_import()
+            if self._device_type == RF_PROTOCOLS_LABEL:
+                self._rf_protocol_name = user_input["name"]
+                return await self.async_step_rf_protocol_pick()
             if self._device_type == BRAND_CATALOG_LABEL:
                 self._new_device = {CONF_DEVICE_NAME: user_input["name"]}
                 return await self.async_step_tuya_curtain()
@@ -3033,7 +3061,17 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                         "device_type",
                         default=DEVICE_CATALOG_LABELS[0],
                     ): vol.In(
-                        [*DEVICE_CATALOG_LABELS, LX_LEARN_LABEL, BRAND_CATALOG_LABEL]
+                        [
+                            *DEVICE_CATALOG_LABELS,
+                            GENERIC_RF_IMPORT_LABEL,
+                            LX_LEARN_LABEL,
+                            BRAND_CATALOG_LABEL,
+                            *(
+                                [RF_PROTOCOLS_LABEL]
+                                if self._get_entry().data.get(CONF_BACKEND) == BACKEND_RF
+                                else []
+                            ),
+                        ]
                     ),
                 }
             ),
@@ -3048,6 +3086,12 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
             if self._device_type == LX_LEARN_LABEL:
                 self._new_device = {CONF_DEVICE_NAME: user_input["name"]}
                 return await self.async_step_luxorparts_capture()
+            if self._device_type == GENERIC_RF_IMPORT_LABEL:
+                self._generic_rf_name = user_input["name"]
+                return await self.async_step_generic_rf_import()
+            if self._device_type == RF_PROTOCOLS_LABEL:
+                self._rf_protocol_name = user_input["name"]
+                return await self.async_step_rf_protocol_pick()
             if self._device_type == PROTOCOL_CATALOG_LABEL:
                 self._new_device = {CONF_DEVICE_NAME: user_input["name"]}
                 return await self.async_step_tuya_curtain()
@@ -3071,7 +3115,17 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                         "device_type",
                         default=PROTOCOL_MODEL_LABELS[0],
                     ): vol.In(
-                        [*PROTOCOL_MODEL_LABELS, LX_LEARN_LABEL, PROTOCOL_CATALOG_LABEL]
+                        [
+                            *PROTOCOL_MODEL_LABELS,
+                            GENERIC_RF_IMPORT_LABEL,
+                            LX_LEARN_LABEL,
+                            PROTOCOL_CATALOG_LABEL,
+                            *(
+                                [RF_PROTOCOLS_LABEL]
+                                if self._get_entry().data.get(CONF_BACKEND) == BACKEND_RF
+                                else []
+                            ),
+                        ]
                     ),
                 }
             ),
@@ -3543,6 +3597,9 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
     _generic_rf_captured: dict | None = None
     _generic_rf_repeat_count: int = 10
     _generic_rf_log_position: int = 0
+    _generic_rf_listen_started: float = 0.0
+    _rf_protocol_name: str = ""
+    _rf_protocol_key: str = ""
     _rtl433_addon_slug_cache: str | None = None
 
     async def async_step_generic_rf(
@@ -3713,6 +3770,7 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
             self._generic_rf_listen_unsub = None
 
         self._generic_rf_captured = None
+        self._generic_rf_listen_started = time.time()
         await self._start_generic_rf_listen()
     
     def _supervisor_headers(self) -> dict[str, str]:
@@ -3812,6 +3870,43 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
             return f"Error: {str(e)}"
     
     async def _check_rtl433_logs_for_signal(self) -> dict[str, Any] | None:
+        """Look for a capture in rtl_433, then in this hub's RF receivers.
+
+        The rtl_433 paths decode a pulse train out of an add-on's log.  Since
+        2026.5 a receiver (SDR, ESPHome CC1101) can deliver the same train
+        directly, and its listener already keeps the last one, so a Generic RF
+        recording works with those radios instead of requiring an rtl_433
+        add-on.
+        """
+        signal = await self._check_rtl433_logs_only()
+        if signal is not None:
+            return signal
+        return self._check_rf_receiver_for_signal()
+
+    def _check_rf_receiver_for_signal(self) -> dict[str, Any] | None:
+        """Return the hub receiver's last signal if it arrived this session."""
+        try:
+            entry = self._get_entry()
+            data = self.hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+            listener = data.get(ENTRY_RECEIVER_LISTENER)
+            captured = getattr(listener, "last_signal", None)
+            if not captured or not captured.get("timings"):
+                return None
+            started = float(getattr(self, "_generic_rf_listen_started", 0) or 0)
+            arrived = float(captured.get("at") or 0)
+            if started and arrived and arrived < started - 1:
+                return None
+            return {
+                "timings": list(captured["timings"]),
+                "model": "rf_receiver",
+                "raw": "",
+                "source": "rf_receiver",
+            }
+        except Exception:  # noqa: BLE001 - a capture hint must not break the flow
+            _LOGGER.debug("RF receiver capture check failed", exc_info=True)
+            return None
+
+    async def _check_rtl433_logs_only(self) -> dict[str, Any] | None:
         """Check rtl_433 logs for new unknown signals since capture started."""
         import re  # noqa: PLC0415
         
@@ -4438,6 +4533,185 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
             data_schema=vol.Schema({}),
             description_placeholders={"name": name},
         )
+
+    async def async_step_generic_rf_import(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Import timings from a Flipper ``.sub`` or a bare RAW code list.
+
+        ``rf-protocols`` ships a ``codes/`` directory of Flipper files
+        (Honeywell string lights, Novy, Harbor Breeze, Somfy RTS, …).  A RAW
+        file is just timings, so it needs no decoder: paste it, pick which
+        button it is, and the Generic RF replay path sends it.
+
+        On an ``rf`` backend the timings are transmitted exactly; on a TellStick
+        they are quantised to 10 µs and gaps over 2550 µs are split, so codes
+        with long sync spaces may not work there.
+        """
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            kind = user_input.get("device_type", GENERIC_RF_TYPE_SWITCH)
+            parsed: dict[str, list[int]] = {}
+            for action in ("on", "off", "up", "down", "stop"):
+                text = str(user_input.get(f"{action}_code") or "").strip()
+                if not text:
+                    continue
+                try:
+                    parsed[action] = parse_raw_timings(text)
+                except ValueError:
+                    errors[f"{action}_code"] = "invalid_code"
+
+            required = ("up", "down") if kind == GENERIC_RF_TYPE_COVER else ("on",)
+            for action in required:
+                if action not in parsed and f"{action}_code" not in errors:
+                    errors[f"{action}_code"] = "invalid_code"
+
+            if not errors:
+                self._generic_rf_device_type = kind
+                self._generic_rf_repeat_count = int(user_input.get("repeat_count", 10))
+                self._generic_rf_timings_on = parsed.get("on")
+                self._generic_rf_timings_off = parsed.get("off")
+                self._generic_rf_timings_up = parsed.get("up")
+                self._generic_rf_timings_down = parsed.get("down")
+                self._generic_rf_timings_stop = parsed.get("stop")
+                self._generic_rf_timings_dim_levels = {}
+                return await self._async_save_generic_rf_device()
+
+        schema: dict[Any, Any] = {
+            vol.Required("device_type", default=GENERIC_RF_TYPE_SWITCH): vol.In(
+                {
+                    GENERIC_RF_TYPE_SWITCH: "Switch (ON/OFF)",
+                    GENERIC_RF_TYPE_LIGHT: "Dimmer/Light (ON/OFF)",
+                    GENERIC_RF_TYPE_COVER: "Cover/Blind (UP/DOWN/STOP)",
+                }
+            ),
+            vol.Optional("repeat_count", default=10): vol.All(
+                int, vol.Range(min=1, max=50)
+            ),
+        }
+        for action in ("on", "off", "up", "down", "stop"):
+            schema[vol.Optional(f"{action}_code", default="")] = _rf_code_selector()
+
+        return self.async_show_form(
+            step_id="generic_rf_import",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders={"name": self._generic_rf_name},
+        )
+
+    async def async_step_rf_protocol_pick(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Pick one of the protocols that has no HA RF integration."""
+        if user_input is not None:
+            self._rf_protocol_key = user_input["protocol"]
+            return await self.async_step_rf_protocol_setup()
+
+        return self.async_show_form(
+            step_id="rf_protocol_pick",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("protocol", default=next(iter(PROTOCOL_SPECS))): vol.In(
+                        {key: spec.label for key, spec in PROTOCOL_SPECS.items()}
+                    )
+                }
+            ),
+            description_placeholders={"name": self._rf_protocol_name},
+        )
+
+    async def async_step_rf_protocol_setup(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Enter the protocol parameters and store the device."""
+        key = getattr(self, "_rf_protocol_key", "")
+        spec = PROTOCOL_SPECS.get(key)
+        if spec is None:
+            return self.async_abort(reason="device_added")
+        errors: dict[str, str] = {}
+        on_defaults, off_defaults = default_params(spec)
+
+        if user_input is not None:
+            on_input = {f"on_{f.key}": user_input.get(f"on_{f.key}") for f in spec.on_fields}
+            off_input = {
+                f.key: user_input.get(f"off_{f.key}") for f in spec.off_fields
+            } if spec.off_fields else None
+            on_input = {k.removeprefix("on_"): v for k, v in on_input.items()}
+            try:
+                on, off = clean_params(key, on_input, off_input)
+                validate_device(key, on, off)
+            except ValueError as err:
+                _LOGGER.warning("RF protocol parameters rejected: %s", err)
+                errors["base"] = "invalid_code"
+            else:
+                return await self._async_persist_rf_protocol_device(key, on, off)
+
+        def _field(field, *, prefix: str, default: Any) -> tuple[Any, Any]:
+            name = f"{prefix}{field.key}"
+            if field.kind == "int":
+                return (
+                    vol.Required(name, default=default),
+                    vol.All(
+                        vol.Coerce(int), vol.Range(min=field.minimum, max=field.maximum)
+                    ),
+                )
+            if field.kind == "choice":
+                return (vol.Required(name, default=str(default)), vol.In(field.choices))
+            return (vol.Required(name, default=default), str)
+
+        schema: dict[Any, Any] = {}
+        for field in spec.on_fields:
+            validator, definition = _field(field, prefix="on_", default=on_defaults.get(field.key))
+            schema[validator] = definition
+        for field in spec.off_fields:
+            validator, definition = _field(field, prefix="off_", default=off_defaults.get(field.key))
+            schema[validator] = definition
+
+        return self.async_show_form(
+            step_id="rf_protocol_setup",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders={
+                "name": self._rf_protocol_name,
+                "protocol": spec.label,
+                "description": spec.description,
+            },
+        )
+
+    async def _async_persist_rf_protocol_device(
+        self, key: str, on: dict[str, Any], off: dict[str, Any] | None
+    ) -> SubentryFlowResult:
+        """Store an rf-protocols device and let its platform create the switch."""
+        entry = self._get_entry()
+        suffix = secrets.token_hex(4)
+        device_uid = f"{RF_PROTOCOL_UID_PREFIX}{suffix}"
+        existing_devices = dict(entry.options.get(CONF_DEVICES, {}))
+        existing_devices[device_uid] = {
+            CONF_DEVICE_NAME: self._rf_protocol_name,
+            CONF_DEVICE_PROTOCOL: RF_PROTOCOL_DEVICE,
+            CONF_DEVICE_MODEL: key,
+            CONF_DEVICE_HOUSE: suffix,
+            CONF_DEVICE_UNIT: "",
+            "rf_protocol_key": key,
+            "rf_protocol_on": on,
+            "rf_protocol_off": off,
+        }
+        new_options = dict(entry.options)
+        new_options[CONF_DEVICES] = existing_devices
+        self.hass.config_entries.async_update_entry(entry, options=new_options)
+
+        entry_data = self.hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+        entry_data.setdefault("_discovered_uids", set()).add(device_uid)
+        synthetic = RawDeviceEvent(
+            raw=(
+                f"class:command;protocol:{RF_PROTOCOL_DEVICE};model:;"
+                f"house:{suffix};unit:;method:turnon;"
+            ),
+            controller_id=0,
+        )
+        async_dispatcher_send(
+            self.hass, SIGNAL_NEW_DEVICE.format(entry.entry_id), synthetic
+        )
+        return self.async_abort(reason="device_added")
 
     async def _async_persist_generic_rf_device(
         self, device_data: dict[str, Any], uid_suffix: str

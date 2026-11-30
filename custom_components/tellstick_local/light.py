@@ -395,7 +395,11 @@ class TellStickLight(TellStickEntity, LightEntity):
             "Generic RF raw TX: uid=%s action=%s brightness=%s timings=%d bytes=%d",
             self._device_uid, action, brightness, len(timings), len(raw_cmd),
         )
-        result = await self._controller.send_raw_command(raw_cmd)
+        # True timings on an RF transmitter; a Duo needs the tick frame.
+        if getattr(self._controller, "supports_raw_timings", False):
+            result = await self._controller.send_timings(timings, self._repeat_count)
+        else:
+            result = await self._controller.send_raw_command(raw_cmd)
         if result == -5:
             _LOGGER.info(
                 "Generic RF raw TX: ACK timeout (expected for long TX), hardware should still transmit"

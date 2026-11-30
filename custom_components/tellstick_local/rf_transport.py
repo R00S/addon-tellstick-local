@@ -53,6 +53,7 @@ from .const import (
     DOMAIN,
     RF_TRANSMITTER_FREQUENCY,
     RF_TRANSMITTER_REPEATS,
+    total_frames_to_additional_repeats,
 )
 from .client import RawDeviceEvent, SensorEvent
 from .protocol_encoders import encode_command, raw_frame_to_timings
@@ -101,6 +102,45 @@ async def async_list_transmitters(hass: HomeAssistant) -> list[str]:
         return []
 
 
+async def async_send_timings(
+    hass: HomeAssistant,
+    transmitter: str,
+    timings: list[int],
+    repeats: int = RF_TRANSMITTER_REPEATS,
+    frequency: int = RF_TRANSMITTER_FREQUENCY,
+) -> None:
+    """Transmit true OOK timings through *transmitter*.
+
+    Unlike a TellStick raw frame this path does not quantise to 10 µs ticks and
+    does not split long spaces, so protocols with sync gaps (EV1527, PT2262,
+    CAME, `.sub` imports) survive.  The gap between repeats is the
+    transmitter's business; we only state how many frames to send.
+    """
+    if not RF_AVAILABLE:
+        raise HomeAssistantError(
+            "This Home Assistant version has no radio_frequency support"
+        )
+    if not timings:
+        raise HomeAssistantError("Nothing to transmit (empty timings)")
+
+    values = [int(v) for v in timings if v]
+    # A command must begin with a mark; a capture may begin on a space, and a
+    # trailing space is the inter-frame gap the provider inserts itself.
+    while values and values[0] < 0:
+        values.pop(0)
+    while values and values[-1] < 0:
+        values.pop()
+    if not values:
+        raise HomeAssistantError("Nothing to transmit (no marks in timings)")
+
+    command = OOKCommand(
+        frequency=int(frequency or RF_TRANSMITTER_FREQUENCY),
+        timings=values,
+        repeat_count=total_frames_to_additional_repeats(repeats),
+    )
+    await radio_frequency.async_send_command(hass, transmitter, command)
+
+
 async def async_send_pulses(
     hass: HomeAssistant,
     transmitter: str,
@@ -112,23 +152,15 @@ async def async_send_pulses(
     ``frame`` is encoder output: one byte per mark/space, 10 µs per unit.  It is
     converted to signed microsecond timings and sent as an OOK command.
 
-    The repeat count is the only hint we give about framing; the gap between
-    repeats is the transmitter's business, because we deliberately do not model
-    provider-specific pause behaviour here.
+    ``repeats`` is the total number of frames (the Duo ``R`` byte), which is
+    converted to the library's additional-repeat meaning by
+    :func:`async_send_timings`.
     """
-    if not RF_AVAILABLE:
-        raise HomeAssistantError(
-            "This Home Assistant version has no radio_frequency support"
-        )
     if not frame:
         raise HomeAssistantError("Nothing to transmit (empty pulse frame)")
-
-    command = OOKCommand(
-        frequency=RF_TRANSMITTER_FREQUENCY,
-        timings=raw_frame_to_timings(frame),
-        repeat_count=max(1, min(255, int(repeats or 1))),
+    await async_send_timings(
+        hass, transmitter, raw_frame_to_timings(frame), repeats
     )
-    await radio_frequency.async_send_command(hass, transmitter, command)
 
 
 def parse_duo_frame(command: bytes) -> tuple[bytes, int, int]:
@@ -207,6 +239,11 @@ class RfController:
         entry = registry.async_get(self.transmitter)
         return entry is not None and entry.disabled_by is None
 
+    @property
+    def supports_raw_timings(self) -> bool:
+        """Return True: this backend sends true µs timings, not 10 µs ticks."""
+        return True
+
     # -- commands ------------------------------------------------------
     async def turn_on(self, device_id: Any) -> int:
         """Send a self-learning ON (or the protocol's on equivalent)."""
@@ -239,6 +276,24 @@ class RfController:
     async def stop(self, device_id: Any) -> int:
         """Send STOP (covers)."""
         return await self._send(device_id, "stop")
+
+    async def send_timings(
+        self,
+        timings: list[int],
+        repeats: int = RF_TRANSMITTER_REPEATS,
+        frequency: int = RF_TRANSMITTER_FREQUENCY,
+    ) -> int:
+        """Transmit true timings (repeats = total frames)."""
+        try:
+            await async_send_timings(
+                self.hass, self.transmitter, timings, repeats, frequency
+            )
+        except (HomeAssistantError, OSError, ValueError):
+            _LOGGER.debug(
+                "RF %s could not send timings", self.transmitter, exc_info=True
+            )
+            return -1
+        return 0
 
     async def send_raw_command(
         self, command: bytes, reserved: int = 0, quiet: bool = False
@@ -527,12 +582,24 @@ class RfReceiverListener:
         if not _on_our_band(signal):
             return
 
+        # A structural family guess makes an otherwise anonymous capture
+        # useful: "it hears my remote but names nothing" can at least say the
+        # signal looks like EV1527 or PT2262.
+        try:
+            from .rf_decode import classify_family  # noqa: PLC0415
+
+            family = classify_family(timings)
+        except Exception:  # noqa: BLE001 - a hint must never break reception
+            family = None
+
         self.last_signal = {
             "receiver": entity_id,
             "pulses": len(timings),
             "timings": timings[:600],
             "frequency": getattr(signal, "frequency", None),
             "modulation": str(getattr(signal, "modulation", "") or ""),
+            "at": time.time(),
+            "family": family,
         }
 
         # A Luxorparts frame is not a telldus protocol, so it is captured here

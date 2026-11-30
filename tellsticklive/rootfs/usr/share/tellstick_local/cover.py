@@ -354,7 +354,10 @@ class TellStickCover(TellStickEntity, CoverEntity):
             self._repeat_count,
             self._pause_ms,
         )
-        result = await send_raw(raw_cmd)
+        if getattr(self._controller, "supports_raw_timings", False):
+            result = await self._controller.send_timings(timings, self._repeat_count)
+        else:
+            result = await send_raw(raw_cmd)
         if result == -5:
             _LOGGER.info(
                 "Generic RF cover TX: ACK timeout (expected for long TX), "

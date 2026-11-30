@@ -483,7 +483,12 @@ class TellStickSwitch(TellStickEntity, SwitchEntity):
             "Generic RF raw TX: uid=%s action=%s timings=%d bytes=%d",
             self._device_uid, action, len(timings), len(raw_cmd),
         )
-        result = await self._controller.send_raw_command(raw_cmd)
+        # An RF transmitter takes true µs timings, so a long gap in a recorded
+        # or imported code survives instead of being clamped to 2550 µs.
+        if getattr(self._controller, "supports_raw_timings", False):
+            result = await self._controller.send_timings(timings, self._repeat_count)
+        else:
+            result = await self._controller.send_raw_command(raw_cmd)
         if result == -5:
             _LOGGER.info(
                 "Generic RF raw TX: ACK timeout (expected for long TX), hardware should still transmit"

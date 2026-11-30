@@ -19,6 +19,9 @@
    - 5.1 [Automatic add (press-to-discover)](#51-automatic-add-press-to-discover)
    - 5.2 [Self-learning teach (Add device button)](#52-self-learning-teach-add-device-button)
    - 5.3 [Kjell & Company / Tuya-MOES curtain motor (Duo only)](#53-kjell--company--tuya-moes-curtain-motor-duo-only)
+   - 5.4 [Pairing, factory reset and end positions](#54-pairing-factory-reset-and-end-positions-the-motors-own-buttons)
+   - 5.5 [Import a Flipper .sub / RAW code](#55-import-a-flipper-sub--raw-code)
+   - 5.6 [RF protocol devices (EV1527, PT2262, Hörmann, Marantec, Pilota Casa)](#56-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa)
 6. [Editing a device](#6-editing-a-device)
 7. [Grouping devices](#7-grouping-devices)
    - 7.1 [Grouping multi-probe sensors](#71-grouping-multi-probe-sensors)
@@ -391,6 +394,64 @@ Assistant invented is accepted exactly like a handset's. That is what §5.3
 relies on, and why no RTL-SDR is required. It also means only your own mints can
 open your blind: the identity is random per device, so it is not a fixed vendor
 code shared by every motor of this model.
+
+---
+
+### 5.5 Import a Flipper .sub / RAW code
+
+Some remotes are easiest to bring in as a file rather than by pressing a
+button in front of a receiver. Add device → **Generic RF — import a .sub / RAW
+code** accepts:
+
+- a Flipper Zero **`.sub`** file whose protocol is `RAW` (a `RAW_Data:` block),
+  including the files `rf-protocols` ships in its `codes/` directory, and
+- a bare list of signed microsecond timings (for example `codes` copied out of
+  an rtl_433 MQTT message).
+
+Name the device, choose switch / light / cover, and paste one code per button
+(ON, optionally OFF; a cover needs UP and DOWN). Nothing is recorded, so no
+rtl_433 add-on or receiver is needed for this path.
+
+> **Where it is transmitted matters.** On an **RF** entry (ESPHome CC1101,
+> Broadlink RM4 Pro, another transmitter) the durations are sent exactly. On a
+> TellStick they are rounded to 10 µs and a gap longer than 2550 µs is split
+> into chunks with a 10 µs seam, so a code with a long sync space — most
+> `rf-protocols` files — will not be recognised. Prefer an RF transmitter for
+> imported codes.
+
+A `.sub` that names a protocol (Princeton, Keeloq, …) carries no timings and is
+rejected with `invalid_code`: replaying it would need a decoder, which this
+import deliberately does not add.
+
+### 5.6 RF protocol devices (EV1527, PT2262, Hörmann, Marantec, Pilota Casa)
+
+Add device → Add by protocol → **RF protocol device**. These encoders come from
+`rf-protocols` and cover protocols that **no Home Assistant integration** owns:
+
+| Protocol | Typical device | What you enter |
+|---|---|---|
+| **EV1527 / RT1527** | self-learning sockets, cheap remotes | 20-bit device ID, ON data and OFF data (0–15), time base |
+| **PT2262 / HX2262** | tri-state sockets, ELRO/Intertechno-compatible remotes | 12 symbols (`0`, `1`, `F`, `X`) for ON and OFF |
+| **Hörmann HSM** | fixed-code garage/gate remotes at 433.92 MHz (HS4, HSM4, HSE2) | 44-bit code |
+| **Marantec** | fixed-code garage/gate remotes at 433.92 MHz | 49-bit code |
+| **Pilota Casa** | group/channel remotes | 16-bit ID, group, channel |
+
+Each device becomes one switch. ON and OFF send their own frame where the
+protocol has one; an impulse remote (Hörmann, Marantec) sends the same frame for
+both, and only the assumed state differs — use it to trigger the door, exactly
+like pressing the handset once.
+
+**Why these are only offered on an RF entry.** Every frame starts with a sync
+element of 6.6–12 ms, which a TellStick raw frame cannot represent (§18). The
+switch would appear to work and the receiver would hear nothing useful. On an
+ESPHome CC1101 or Broadlink RM4 Pro the timings are sent unchanged.
+
+**What is deliberately absent.** Somfy RTS, KAKU/KlikAanKlikUit, Novy Cooker
+Hood and Honeywell String Lights are *not* implemented here: each already has
+its own Home Assistant integration, and the right way to use it with this
+project is to point that integration at this hub's **Radio frequency
+transmitter** (§18). Porting them would only duplicate what Home Assistant
+already does better.
 
 ---
 
@@ -846,6 +907,27 @@ the correct one for your device brand. For the false-positive ones, check
 
 ## 16. Known limitations
 
+### A TellStick cannot send a long silence
+
+One timing byte is at most 2550 µs, and the firmware repeats these bytes with
+no way to ask for a longer low. Longer gaps and pulses are split into chunks
+joined by a 10 µs mark (§18). Most of the wider RF family therefore cannot be
+sent by a TellStick at all: EV1527 and PT2262 start with an 8.5–10.9 ms sync
+space, Hörmann with a 12 ms sync mark, Marantec with a 10 ms space, Pilota Casa
+with a 6.6 ms pause. Those protocols are offered only on an **RF** entry
+(§5.6), where true timings go to the transmitter unchanged. The same applies to
+most Flipper `.sub` codes (§5.5).
+
+### An unknown remote is labelled, not decoded
+
+When a receiver hears something no device matches, diagnostics' `last_signal`
+gains a `family` hint — `ev1527_or_pt2262`, `pilota_casa`, and so on — derived
+from the pulse structure (sync element, symbol shapes, bit count). EV1527 and
+PT2262 frames are structurally identical (one PT2262 symbol is two EV1527
+pairs), so the hint names both rather than pretending to know which chip sent
+it. It is a name for what was heard, never a decoder: no code is added or
+replayed from it.
+
 ### Arctech dimmers on ZNet / Net v2 — full brightness only
 
 The **ZNet / TellStick Net v2** Python firmware cannot perform variable-brightness
@@ -1036,8 +1118,17 @@ transmitter dropdown of any such integration.
   pulse packets, so it cannot act as a generic transmitter.
 - **Mirror entries** never appear either. Send to the primary — its transmitter
   already replicates every command to the mirror, exactly like your own devices.
-- **433 MHz only.** A 315 or 868 MHz device integration never offers the
-  TellStick, because the hardware cannot transmit there.
+- **433.92 MHz only.** The transmitter now advertises the crystal's real band
+  (433.79–434.05 MHz, the crystal plus receiver tolerance) instead of the whole
+  433 ISM band. A 315 or 868 MHz device integration never offers the TellStick,
+  and neither does one that asks for 433.42 MHz (Somfy RTS): a crystal cannot
+  tune there, so the old wider range would have transmitted off-frequency and
+  silently failed.
+- **Repeat counts mean total frames.** This project talks in total frames (the
+  Duo's `R` byte, "10 repeats" in the UI). `rf-protocols` counts *additional*
+  sends, so an incoming command with `repeat_count=3` becomes four frames here,
+  and an outgoing 10-frame burst is handed over as `repeat_count=9`. Both
+  directions were one frame off before v4.0.0.1.
 - **Very long pulses are split.** A TellStick timing byte holds at most 2550 µs,
   so longer pulses and gaps are emitted as several chunks joined by a 10 µs
   seam. The seam is inaudible to a receiver that expects a long silence, but a
@@ -1169,7 +1260,9 @@ Open **Developer Tools → States → `radio_frequency.<your stick>_rf_receiver`
 Its state is the UTC timestamp of the last signal it published. Press a remote
 (or switch a device) and the state changes; if it stays empty, the event either
 was not decoded by telldusd or has no encoder here — check the log at debug
-level for `RF receiver`.
+level for `RF receiver`. The entry's diagnostics show the last raw train and a
+structural `family` hint (for example `ev1527_or_pt2262`) for signals that were
+heard but not named.
 
 ---
 

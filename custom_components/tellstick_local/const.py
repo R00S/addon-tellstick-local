@@ -132,7 +132,15 @@ SENSOR_TYPE_NAMES: dict[int, str] = {
 # HA platforms
 # ``radio_frequency`` (HA 2026.5+) exposes raw-capable sticks as generic RF
 # transmitters; the platform itself decides whether an entry qualifies.
-PLATFORMS = ["button", "cover", "switch", "light", "sensor", "radio_frequency"]
+PLATFORMS = [
+    "button",
+    "cover",
+    "switch",
+    "light",
+    "sensor",
+    "radio_frequency",
+    "rf_protocol",
+]
 
 # Entry data keys
 ENTRY_TELLSTICK_CONTROLLER = "controller"
@@ -1727,6 +1735,18 @@ def timings_to_raw_frame(
     # 0 would truncate the IPC chain, so the pause floor is 1 ms.
     pause = min(255, max(1, int(pause_ms)))
     return bytes([ord("P"), pause, ord("R"), repeat]) + b"S" + bytes(data) + b"+"
+
+
+def total_frames_to_additional_repeats(repeats: int) -> int:
+    """Convert a total frame count to ``rf-protocols`` additional repeats.
+
+    ``rf-protocols`` means *additional* sends: ``repeat_count=0`` transmits the
+    frame once, and every provider adds one (ESPHome does
+    ``repeat_count + 1``, Broadlink ``frames=repeat_count + 1``).  This project
+    counts total frames everywhere (the firmware ``R`` byte, the user-facing
+    repeat count, ``get_raw_timings``), so the conversion is one less.
+    """
+    return max(0, min(254, int(repeats or 1) - 1))
 
 
 def generic_rf_build_raw_command(

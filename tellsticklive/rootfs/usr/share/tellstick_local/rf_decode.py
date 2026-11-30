@@ -214,6 +214,151 @@ def decode_arctech_selflearning(ticks: list[int]) -> dict[str, Any] | None:
     return None
 
 
+# --- structural family hints -------------------------------------------
+#
+# When no device matches, the durations still say which *family* a remote
+# belongs to.  This is a hint for the human reading diagnostics or a capture,
+# never a device decoder: it does not know house codes, and EV1527 / PT2262
+# frames are structurally indistinguishable (a PT2262 symbol is two EV1527
+# pairs), so an EV1527 match is reported as ambiguous with PT2262.
+
+
+def _units(value: int, base: float) -> int | None:
+    """Return the nearest symbol length (1, 2 or 3 timebases), or None."""
+    ratio = abs(value) / base
+    for units in (1, 2, 3, 31, 76, 124):
+        if abs(ratio - units) <= max(0.45, units * 0.22):
+            return units
+    return None
+
+
+def _decode_ev1527_at(values: list[int], start: int, base: float) -> dict[str, Any] | None:
+    """Decode 24 PWM bits after a sync pair, LSB first."""
+    position = start + 2
+    bits: list[int] = []
+    while len(bits) < 24 and position + 1 < len(values):
+        mark = _units(values[position], base)
+        space = _units(values[position + 1], base)
+        if mark == 1 and space == 3:
+            bits.append(0)
+        elif mark == 3 and space == 1:
+            bits.append(1)
+        else:
+            return None
+        position += 2
+    if len(bits) != 24:
+        return None
+    # Sent LSB first: bits 0–19 are the device id, bits 20–23 the button.
+    device_id = sum(bit << index for index, bit in enumerate(bits[:20]))
+    data = sum(bit << index for index, bit in enumerate(bits[20:]))
+    return {
+        "family": "ev1527",
+        "id": device_id,
+        "data": data,
+        "timebase_us": round(base),
+        "ambiguous_with": ["pt2262"],
+    }
+
+
+def _decode_pt2262_at(values: list[int], start: int, base: float) -> dict[str, Any] | None:
+    """Decode 12 tri-state symbols, each four durations long."""
+    position = start + 2
+    symbols: list[str] = []
+    between = {
+        (1, 3, 1, 3): "0",
+        (3, 1, 3, 1): "1",
+        (1, 3, 3, 1): "F",
+        (1, 3, 1, 1): "X",
+    }
+    while len(symbols) < 12 and position + 3 < len(values):
+        shape = tuple(_units(values[position + i], base) for i in range(4))
+        symbol = between.get(shape)  # type: ignore[arg-type]
+        if symbol is None:
+            return None
+        symbols.append(symbol)
+        position += 4
+    if len(symbols) != 12:
+        return None
+    return {
+        "family": "pt2262",
+        "code": "".join(symbols),
+        "timebase_us": round(base),
+    }
+
+
+def _decode_pilota_at(values: list[int], position: int, base: float) -> dict[str, Any] | None:
+    """Decode the 2:1 / 1:2 PWM symbols of a Pilota Casa frame.
+
+    Its sync is the long *trailing* pause, so *position* is the first payload
+    duration, not the value after a sync pair.
+    """
+    bits: list[int] = []
+    while len(bits) < 32 and position + 1 < len(values):
+        mark = _units(values[position], base)
+        space = _units(values[position + 1], base)
+        if (mark, space) == (2, 1):
+            bits.append(0)
+        elif (mark, space) == (1, 2):
+            bits.append(1)
+        else:
+            return None
+        position += 2
+    if len(bits) != 32:
+        return None
+    return {
+        "family": "pilota_casa",
+        "bits": "".join(str(b) for b in bits),
+        "timebase_us": round(base),
+    }
+
+
+def classify_family(timings: list[int]) -> dict[str, Any] | None:
+    """Guess which protocol *family* a received train belongs to.
+
+    The scan is structural and deliberately conservative: a sync pair (short
+    mark, long space) followed by a whole payload of one known symbol shape.
+    Returns None when nothing matches, so an unknown capture stays unknown.
+    """
+    values = [int(v) for v in timings or [] if v]
+    if len(values) < 12:
+        return None
+    base = float(min(abs(v) for v in values))
+    if base < 50:
+        return None
+
+    # Pilota Casa has no leading sync: its payload starts the frame and the
+    # long pause follows.  Try every mark position first, because its 2:1
+    # symbols cannot be mistaken for the 1:3 families below.
+    for position in range(len(values) - 60):
+        if values[position] > 0:
+            pilota = _decode_pilota_at(values, position, base)
+            if pilota is not None:
+                return pilota
+
+    for start in range(len(values) - 1):
+        mark, space = values[start], values[start + 1]
+        if mark <= 0 or space >= 0:
+            continue
+        if abs(space) / base < 10:
+            continue
+        # A PT2262 symbol is two EV1527 pairs, so almost every 48-duration
+        # frame decodes as both.  Report that honestly instead of pretending
+        # the guess is unique; only Pilota Casa's 2:1 symbols are distinct.
+        ev1527 = _decode_ev1527_at(values, start, base)
+        pt2262 = _decode_pt2262_at(values, start, base)
+        if ev1527 is not None and pt2262 is not None:
+            return {
+                "family": "ev1527_or_pt2262",
+                "ev1527": ev1527,
+                "pt2262": pt2262,
+            }
+        if ev1527 is not None:
+            return ev1527
+        if pt2262 is not None:
+            return pt2262
+    return None
+
+
 def decode_candidates(timings: list[int]) -> list[dict[str, Any]]:
     """Decode received timings structurally, best guess first.
 

@@ -547,6 +547,31 @@ Broadlink publishes a transmitter only. Receiving needs Home Assistant 2026.11
 or later. Without such a provider the **Receivers** field is not shown and the
 entry sends only.
 
+## RF protocol devices and code import
+
+Two ways to control a remote this project has no TellStick protocol for:
+
+- **Generic RF — import a .sub / RAW code.** Add device → Add by protocol →
+  *Generic RF — import a .sub / RAW code*. Paste a Flipper `.sub` file whose
+  protocol is `RAW`, or a list of signed microsecond timings, for ON and
+  (optionally) OFF, UP, DOWN and STOP. Nothing is recorded, so no rtl_433 add-on
+  is needed.
+- **RF protocol device.** Add device → Add by protocol → *RF protocol device*
+  (an **RF** entry only: ESPHome CC1101, Broadlink RM4 Pro or another
+  `radio_frequency` transmitter). Choose EV1527, PT2262, Hörmann HSM, Marantec or
+  Pilota Casa and enter the code. Each becomes one switch; Hörmann and Marantec
+  are impulse remotes, so ON and OFF send the same frame.
+
+Somfy RTS, KAKU/KlikAanKlikUit, Novy Cooker Hood and Honeywell String Lights are
+not implemented here on purpose — each has its own Home Assistant integration,
+and that integration sends through this hub's **Radio frequency transmitter**
+(see the section above).
+
+A TellStick cannot send these frames itself: their sync element (6.6–12 ms) is
+longer than the 2550 µs a firmware timing byte holds. On a TellStick entry the
+`.sub` import still works for codes with short gaps; the RF protocol devices are
+deliberately not offered there.
+
 ## Using the TellStick as an RF receiver (experimental)
 
 > **Status: experimental.** This project's own receive path (the Luxorparts

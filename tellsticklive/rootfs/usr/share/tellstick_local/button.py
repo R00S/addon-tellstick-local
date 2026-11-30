@@ -62,6 +62,9 @@ async def async_setup_entry(
     for device_uid, device_cfg in entry.options.get(CONF_DEVICES, {}).items():
         if device_uid.startswith("sensor_"):
             continue
+        # rf-protocols devices have no pairing frame to resend.
+        if device_uid.startswith("rfp_"):
+            continue
         known.add(device_uid)
 
         model = device_cfg.get(CONF_DEVICE_MODEL, "")
@@ -126,8 +129,9 @@ async def async_setup_entry(
         uid = event.device_id
         if not uid or uid in known:
             return
-        # Sensors don't get learn buttons
-        if uid.startswith("sensor_"):
+        # Sensors don't get learn buttons, and neither do rf-protocols
+        # devices: there is no pairing frame to resend.
+        if uid.startswith("sensor_") or uid.startswith("rfp_"):
             return
         known.add(uid)
         stored = entry.options.get(CONF_DEVICES, {}).get(uid, {})

@@ -43,6 +43,11 @@ radio to integrations that bring their own protocols.
 >   third-party RF remotes) can send through your Duo or Net and subscribe to what it
 >   hears. That is how third-party protocols reach TellStick hardware, and how TellStick
 >   hardware reaches integrations that do not know it exists.
+> - **Bring the protocols HA has no integration for.** On an RF entry you can add EV1527,
+>   PT2262, Hörmann HSM, Marantec and Pilota Casa devices, encoded by `rf-protocols`, plus
+>   Generic RF devices from a Flipper `.sub` or RAW code. Somfy RTS, KAKU, Novy and
+>   Honeywell are deliberately left to their own integrations, which send through this
+>   hub's transmitter.
 >
 > Receiver entities need **HA 2026.11+**; the transmitter half needs 2026.5+.
 > See [RF adapters](#rf-adapters-for-other-integrations) and
@@ -73,7 +78,8 @@ TellStick as a radio for integrations that bring their own protocols.
 
 **v4.0 highlights:** learn a Luxorparts remote button by button · every Duo protocol sends
 on TellStick Net v1 · Home Assistant **Radio frequency** (send and receive) · RTL-433
-sensors · Generic RF record and replay
+sensors · Generic RF record, replay and `.sub` import · EV1527 / PT2262 / Hörmann /
+Marantec / Pilota Casa devices on an RF transmitter
 
 📊 **Project presentation:** [English][presentation-en] · [Svenska][presentation-sv]
 
@@ -179,7 +185,8 @@ rest of Home Assistant.
 | **Send through any RF radio** | No TellStick? Send every device in the catalogue through an ESPHome CC1101, Broadlink RM4 Pro or other HA sender     |
 | **Hear through any RF radio** | Listen through an SDR or ESPHome receiver: codes update its devices, or are offered as new ones                     |
 | **RTL-433 sensors**          | Optional: import rtl_433 add-on sensor values over MQTT (Configure → Settings)                                      |
-| **Generic RF replay**        | Record an unknown remote's pulses on a Duo and replay them — switch, dim sequence or cover                          |
+| **Generic RF replay**        | Record an unknown remote's pulses, or import a Flipper `.sub` / RAW code — switch, dim sequence or cover           |
+| **RF protocol devices**      | EV1527, PT2262, Hörmann HSM, Marantec and Pilota Casa on an RF transmitter (no HA integration covers them)         |
 | **Debug connection**         | Service action `tellstick_local.debug_connection` logs connection state and last events                             |
 | **Companion app**            | Identical UX in the HA Android/iOS app                                                                              |
 | **No Telldus Live required** | Zero cloud, zero account, zero internet dependency                                                                  |

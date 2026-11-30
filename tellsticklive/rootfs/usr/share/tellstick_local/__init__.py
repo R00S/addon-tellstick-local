@@ -600,6 +600,10 @@ async def _register_mirror_devices(
     for device_uid, device_cfg in stored_devices.items():
         if device_uid.startswith("sensor_"):
             continue
+        # rf-protocols devices are encoded in this integration and sent with
+        # true timings; no other hub can register them.
+        if device_uid.startswith("rfp_"):
+            continue
 
         protocol = device_cfg.get(CONF_DEVICE_PROTOCOL, "")
         model = device_cfg.get(CONF_DEVICE_MODEL, "")
@@ -972,7 +976,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device_id_map: dict[str, Any] = {}
         stored_devices: dict[str, Any] = entry.options.get(CONF_DEVICES, {})
         for device_uid, device_cfg in stored_devices.items():
-            if device_uid.startswith("sensor_") or device_uid.startswith("rtl433_"):
+            if (
+                device_uid.startswith("sensor_")
+                or device_uid.startswith("rtl433_")
+                or device_uid.startswith("rfp_")
+            ):
                 continue
             device_id_map[device_uid] = {
                 CONF_DEVICE_PROTOCOL: device_cfg.get(CONF_DEVICE_PROTOCOL, ""),
@@ -993,7 +1001,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device_id_map = {}
         stored_devices = entry.options.get(CONF_DEVICES, {})
         for device_uid, device_cfg in stored_devices.items():
-            if device_uid.startswith("sensor_") or device_uid.startswith("rtl433_"):
+            if (
+                device_uid.startswith("sensor_")
+                or device_uid.startswith("rtl433_")
+                or device_uid.startswith("rfp_")
+            ):
                 continue
             device_id_map[device_uid] = {
                 CONF_DEVICE_PROTOCOL: device_cfg.get(CONF_DEVICE_PROTOCOL, ""),

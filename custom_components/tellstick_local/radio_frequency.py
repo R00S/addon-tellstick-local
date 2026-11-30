@@ -82,10 +82,14 @@ _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
 
-# The TellStick front end is a 433.92 MHz OOK device.  Home Assistant filters
-# transmitters by frequency for the consumer, so a 315 or 868 MHz device never
-# sees this one.
-SUPPORTED_FREQUENCY_RANGES: list[tuple[int, int]] = [(433_050_000, 434_790_000)]
+# The TellStick front end is a crystal-fixed 433.92 MHz OOK device: it cannot
+# tune across the band.  Advertising the whole 433 ISM band (433.05–434.79 MHz)
+# made Home Assistant offer this transmitter for commands it cannot send
+# correctly, Somfy RTS at 433.42 MHz being the notable case.  These ranges are
+# the crystal frequency plus the tolerance an OOK receiver accepts, so a
+# consumer asking for another frequency is filtered out instead of being
+# transmitted off-frequency.
+SUPPORTED_FREQUENCY_RANGES: list[tuple[int, int]] = [(433_790_000, 434_050_000)]
 
 # tdSendRawCommand answers -5 (TELLSTICK_ERROR_COMMUNICATION) when the
 # firmware ACK times out on a long transmission; the hardware still sends it.
@@ -225,9 +229,11 @@ class TellStickRadioFrequency(RadioFrequencyTransmitterEntity):
         """Transmit a radio frequency command through the TellStick."""
         timings = command.get_raw_timings()
         try:
+            # rf-protocols counts *additional* sends (0 = one frame); our
+            # firmware R byte counts total frames.
             frame = timings_to_raw_frame(
                 timings,
-                command.repeat_count,
+                command.repeat_count + 1,
                 max_pulses=self._max_pulses,
             )
         except ValueError as err:

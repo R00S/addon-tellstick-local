@@ -5,6 +5,61 @@ The 3.5.0.x and 3.6.0.x lines are in
 [`main-3.6.0.x.md`](main-3.6.0.x.md). Earlier work (3.4.x) is in
 [`main-3.4.2.x.md`](main-3.4.2.x.md) and `main-3.2.0.x.md`.
 
+## 4.0.0.1 — RF protocols without an integration, `.sub` import, repeat fix
+
+**Branch:** `main` · **Date:** 2026-11-30
+
+### What ships
+
+- **`rf_protocol` platform** (`rf_protocol.py`, `rf_protocols_devices.py`): one
+  optimistic switch per stored device. Protocols: EV1527, PT2262, Hörmann HSM,
+  Marantec, Pilota Casa. Each builder passes the 433.92 MHz frequency and its
+  timings go through `RfController.send_timings`, so sync spaces survive.
+  Devices are stored in `options[CONF_DEVICES]["rfp_<token>"]` with
+  `rf_protocol_key`, `rf_protocol_on`, `rf_protocol_off`; the uid prefix keeps
+  `button.py`, the device maps and the mirror registration away from them.
+- **Coverage rule:** a protocol is not ported when Home Assistant already has a
+  `radio_frequency` consumer for it. Excluded: Somfy RTS (`somfy-rts`, HACS),
+  KAKU (core KlikAanKlikUit), Novy and Honeywell String Lights (core). CAME is
+  also absent: `rf-protocols` 4.3.0 has no `came` module (it exists on `main`
+  upstream only), so importing it would break the flow on current HA.
+- **`.sub` import** (`rf_codes.py`): Flipper RAW files and bare timing lists;
+  `generic_rf_import` step in the by-brand/by-protocol menus.
+- **Generic RF on an RF backend** now sends true timings (`send_timings`) in
+  switch/light/cover instead of the clamped Duo tick frame.
+- **Capture from RF receivers:** `_check_rtl433_logs_for_signal` falls back to
+  the entry listener's `last_signal` (freshness bounded by the listen start).
+- **Structural family hint** (`rf_decode.classify_family`) stored in
+  `last_signal["family"]`, shown by diagnostics.
+- **Repeat semantics:** `timings_to_raw_frame(timings, command.repeat_count + 1)`
+  on the provider; `total_frames_to_additional_repeats()` (const) on the
+  consumer path.
+- **Frequency honesty:** `SUPPORTED_FREQUENCY_RANGES` narrowed to
+  433.79–434.05 MHz for the crystal-fixed front end.
+
+### Verified
+
+- `tests/test_rf_protocols_devices.py` (registry exclusions, defaults encode for
+  all five protocols, >2550 µs sync present, repeat conversion, parameter
+  validation, `.sub`/RAW parsing, family hint), run against `rf-protocols`
+  4.3.0.
+- `py_compile` of every touched module; both translation files parse and
+  contain the three new steps.
+- Existing `test_rf_decode`, `test_rf_timings`, `test_rf_luxorparts`,
+  `test_rf_captures` still pass.
+
+### Not verified
+
+- No Home Assistant 2026.11 instance here (`.venv` is 2025.1 without the
+  `radio_frequency` component), so the config flow, platform setup and a real
+  transmit were not exercised; `tests/test_device_types.py` and
+  `test_radio_frequency.py` fail for that pre-existing environment reason.
+- No over-the-air test: no EV1527/PT2262/Hörmann/Marantec/Pilota remote or
+  receiver was available, so "the encoder produces the documented frame" is
+  all that is proven.
+- TellStick transmission of imported `.sub` codes remains limited by the
+  2550 µs timing byte (documented, not fixed).
+
 ## 4.0.0.0 — first stable release since 3.4.2.3
 
 **Branch:** `main` · **Date:** 2026-11-30

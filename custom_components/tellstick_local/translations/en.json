@@ -449,6 +449,46 @@
             "repeat_count": "More repeats improve reliability. 10 is a good default."
           }
         },
+        "generic_rf_import": {
+          "title": "Import a .sub / RAW code",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#55-import-a-flipper-sub--raw-code",
+          "description": "Paste a Flipper **.sub** file (RAW_Data) or a list of signed microsecond timings for **{name}**. Pick which button each code is: a switch needs ON, a cover needs UP and DOWN.\n\nA radio frequency transmitter (ESPHome CC1101, Broadlink RM4 Pro) sends these timings exactly. A TellStick can replay them too, but it quantises each duration to 10 µs and cannot send a gap longer than 2550 µs, so codes with a long sync space may not be recognised.",
+          "data": {
+            "device_type": "Device type",
+            "repeat_count": "Repeat count (how many times to transmit)",
+            "on_code": "ON code",
+            "off_code": "OFF code (optional)",
+            "up_code": "UP code",
+            "down_code": "DOWN code",
+            "stop_code": "STOP code (optional)"
+          }
+        },
+        "rf_protocol_pick": {
+          "title": "RF protocol device",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa",
+          "description": "Choose the protocol for **{name}**. These protocols are encoded here because Home Assistant has no radio frequency integration for them. Somfy RTS, KAKU, Novy and Honeywell String Lights are deliberately not here: install their own integration and point it at this hub's radio frequency transmitter.",
+          "data": {
+            "protocol": "Protocol"
+          }
+        },
+        "rf_protocol_setup": {
+          "title": "Protocol parameters",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa",
+          "description": "**{name}** — {protocol}.\n\n{description}\n\nThese frames contain sync spaces longer than a TellStick can send, so they are only offered on an **RF** entry with a radio frequency transmitter at 433.92 MHz.",
+          "data": {
+            "on_device_id": "Device ID",
+            "on_data": "ON data / button",
+            "on_timebase_us": "Time base (µs)",
+            "on_repeat_count": "Frames per press",
+            "on_code": "Code",
+            "on_bit_count": "Code length",
+            "on_id": "Device ID",
+            "on_group": "Group",
+            "on_channel": "Channel",
+            "off_data": "OFF data / button",
+            "off_code": "OFF code"
+          }
+        },
         "tuya_curtain": {
           "title": "Kjell / Tuya curtain motor",
           "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#53-kjell--company--tuya-moes-curtain-motor-duo-only",
