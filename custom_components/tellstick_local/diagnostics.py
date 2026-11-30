@@ -22,6 +22,7 @@ from .const import (
     CONF_DEVICE_PROTOCOL,
     CONF_DEVICE_UNIT,
     CONF_DEVICES,
+    CONF_LX_LEARNED,
     CONF_EVENT_PORT,
     CONF_IGNORED_UIDS,
     DOMAIN,
@@ -80,6 +81,18 @@ async def async_get_config_entry_diagnostics(
                 }
             )
 
+    # Learned Luxorparts pairs: the code is the device's identity, so when a
+    # learned switch misbehaves this is what says which codes it holds.
+    learned = {
+        uid: {
+            "name": pair.get("name", ""),
+            "on": pair.get("on"),
+            "off": pair.get("off"),
+            "device_present": uid in devices,
+        }
+        for uid, pair in (entry.options.get(CONF_LX_LEARNED, {}) or {}).items()
+    }
+
     result: dict[str, Any] = {
         "connection": {
             "host": entry.data.get(CONF_HOST, ""),
@@ -89,6 +102,7 @@ async def async_get_config_entry_diagnostics(
         "sensors": sensors,
         "devices": controllable,
         "ignored_count": len(ignored),
+        "luxorparts_learned": learned,
     }
 
     listener = entry_data.get(ENTRY_RECEIVER_LISTENER)

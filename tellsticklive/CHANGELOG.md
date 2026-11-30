@@ -8,6 +8,20 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.6.0.18
+
+### Fixed
+
+- **A deleted learned device no longer blocks its code.** The learned code
+  pairs outlive the device they belonged to, so learning the same remote again
+  was refused as "already added". Only pairs whose device still exists count
+  now.
+- Diagnostics lists the learned pairs and whether each device is still there.
+
+### After updating
+
+Restart Home Assistant.
+
 ## 3.6.0.17
 
 ### Fixed

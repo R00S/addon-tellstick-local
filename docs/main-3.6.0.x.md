@@ -543,3 +543,13 @@ is seeded from the first available code, so every new learned device collapsed
 to `luxorparts_learned_0`: the ON button was stored under a device whose identity
 came from nothing, and only OFF worked.  The code is now written before the UID
 is derived.
+
+## 3.6.0.18 — a dead pair must not hold a code
+
+`options["luxorparts_learned"]` is keyed by UID and is not pruned when a device
+is removed, so a pair left behind by a deleted device kept its ON/OFF codes in
+the "already used" set and made `luxorparts_capture` answer `already_added` for
+a code nothing owned. Eligibility and the target list now only consider pairs
+whose UID is still in `CONF_DEVICES`, and diagnostics gained
+`luxorparts_learned` (`name`, `on`, `off`, `device_present`) so a mis-learned
+code is visible instead of guessed at.

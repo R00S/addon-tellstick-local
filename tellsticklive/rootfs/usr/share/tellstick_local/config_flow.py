@@ -2809,12 +2809,17 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
         had when its platform set up.
         """
         learned = dict(entry.options.get(CONF_LX_LEARNED, {}))
-        is_new = not (target and target in learned)
+        devices = dict(entry.options.get(CONF_DEVICES, {}))
+        # A pair whose device was deleted must not keep its code reserved: the
+        # store outlives the device, and a stale entry would refuse the very
+        # code the user is trying to learn again.
+        is_new = not (target and target in learned and target in devices)
 
         if is_new:
             used = {
                 value
-                for item in learned.values()
+                for uid_, item in learned.items()
+                if uid_ in devices
                 for value in (item.get("on"), item.get("off"))
                 if value is not None
             }
@@ -2838,7 +2843,6 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
         learned[uid] = pair
 
         codes = {key: pair[key] for key in ("on", "off") if pair.get(key) is not None}
-        devices = dict(entry.options.get(CONF_DEVICES, {}))
         devices[uid] = {
             CONF_DEVICE_NAME: pair.get("name", uid),
             CONF_DEVICE_PROTOCOL: "luxorparts",
@@ -2917,8 +2921,11 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                         return await self.async_step_luxorparts_off()
                     return self.async_abort(reason="device_added")
 
+        present = set(entry.options.get(CONF_DEVICES, {}))
         target_options: dict[str, str] = {"": "— Add as a new device —"}
         for uid, pair in learned.items():
+            if uid not in present:
+                continue
             missing = (
                 "on"
                 if pair.get("on") is None
