@@ -563,6 +563,12 @@ async def _start_receiver_listener(
     chosen_receivers = _entry_receivers(entry)
     if not chosen_receivers:
         return
+    _LOGGER.info(
+        "Hub %s hears through %d radio_frequency receiver(s): %s",
+        entry.title,
+        len(chosen_receivers),
+        ", ".join(chosen_receivers),
+    )
     receiver_listener = RfReceiverListener(
         hass, chosen_receivers, devices, emit
     )

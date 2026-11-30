@@ -8,6 +8,20 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.6.0.4
+
+### Fixed
+
+- **A hub that could not subscribe to its receiver said nothing.** The failure
+  was logged at debug level, which no one sees, so a hub looked configured
+  while hearing nothing. It is now a visible warning, and a successful start
+  says which receivers the hub is listening on.
+
+### After updating
+
+- If a hub hears nothing, look for "Could not subscribe to RF receiver" in
+  **Settings → System → Logs**. Receiving stays experimental.
+
 ## 3.6.0.3
 
 ### New

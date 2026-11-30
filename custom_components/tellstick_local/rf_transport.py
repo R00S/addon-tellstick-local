@@ -422,12 +422,17 @@ class RfReceiverListener:
                 self.hass, entity_id, self._handler(entity_id)
             )
         except Exception:  # noqa: BLE001 - the platform may not be loaded yet
-            _LOGGER.debug(
-                "Could not subscribe to RF receiver %s yet", entity_id, exc_info=True
+            # A silent failure here means a hub that looks configured but
+            # hears nothing, so say so where the user can see it.
+            _LOGGER.warning(
+                "Could not subscribe to RF receiver %s; codes heard on it will "
+                "not reach this hub",
+                entity_id,
+                exc_info=True,
             )
             return
         self._unsubs[entity_id] = unsub
-        _LOGGER.debug("Listening on RF receiver %s", entity_id)
+        _LOGGER.info("Listening on RF receiver %s", entity_id)
 
     def _handler(self, entity_id: str) -> Callable[[Any], None]:
         """Return the per-receiver signal callback."""

@@ -187,3 +187,17 @@ to bring one in from the GUI.
   `python tests/test_rf_decode.py` ALL PASSED (decoder untouched).
 - Not yet verified on the box: the flow needs 3.6.0.3 built and installed, then
   "Add hub → Radio frequency device" with only the SDR receiver selected.
+
+## 3.6.0.4 — say when a hub cannot subscribe to its receiver
+
+**Branch:** `main` · **Date:** 2026-11-30
+**Type:** fix (diagnostics)
+
+`RfReceiverListener._subscribe` caught every exception and logged it at debug,
+so a hub could be configured with a receiver, load cleanly, and hear nothing
+with no trace anywhere the user looks. It now logs a warning with the traceback
+(`exc_info=True`) naming the receiver, and logs "Listening on RF receiver <id>"
+at info when the subscription succeeds.
+
+No behaviour changed: a receiver that cannot be subscribed is still retried
+whenever its state changes, so a provider that loads later still gets picked up.
