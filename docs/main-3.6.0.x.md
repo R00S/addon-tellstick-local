@@ -104,3 +104,38 @@ event, which is how press-to-discover already works.
   that an RTL-SDR cannot be one, instead of implying an SDR will just appear.
 - The receive half is marked experimental in the guide, README, changelog and
   app docs.
+
+## 3.6.0.2 — the receiver picker lists receivers again
+
+**Branch:** `main` · **Date:** 2026-11-30
+**Type:** fix
+
+`async_list_receivers()` filtered the entity registry on
+`original_device_class == "receiver"`. Home Assistant records no device class
+on `radio_frequency` entities — on the test box all three (this integration's
+transmitter and receiver, and SDR RF's receiver) read
+`original_device_class: null` — so the picker offered nothing, however many
+receivers were installed.
+
+What made it visible: `radio_frequency/list`, the data the Radio frequency
+dashboard renders, listed `radio_frequency.sdr_433_92_mhz_rtl_tcp_ook_receiver`
+with 432.92–434.92 MHz and OOK, while TellStick Local's receiver step showed an
+empty list for the same installation.
+
+### Fix
+
+Use `radio_frequency.async_get_receivers(hass, frequency=RF_TRANSMITTER_FREQUENCY,
+modulation=ModulationType.OOK)`, the same public API `async_list_transmitters()`
+has always used for the send side, and keep excluding this integration's own
+config entries so an entry never hears itself. The registry is no longer
+consulted for receivers; the unused constants are gone.
+
+### Verification
+
+- `radio_frequency/list` on Home Assistant 2026.11.3 returns the SDR receiver in
+  `receivers` with the band above, so `async_get_receivers()` returns it.
+- `pyflakes`: no new findings (the pre-existing `CONF_DEVICE_ENCODING` F401
+  note on line 42 is unchanged). `python tests/test_rf_decode.py` ALL PASSED;
+  the decoder is untouched by this fix.
+- Not verified in the GUI: the app on the box still runs 3.6.0.1, so the new
+  picker has to be built and installed before the list can be seen there.

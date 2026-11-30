@@ -55,9 +55,6 @@ from .rf_decode import decode_candidates, event_raw, match_devices
 
 _LOGGER = logging.getLogger(__name__)
 
-TRANSMITTER_DOMAIN = "radio_frequency"
-RECEIVER_DEVICE_CLASS = "receiver"
-
 # A receiver may report the band loosely; anything this far off is another band.
 RF_BAND_TOLERANCE_HZ = 2_000_000
 
@@ -308,27 +305,34 @@ class RfController:
 async def async_list_receivers(hass: HomeAssistant) -> list[str]:
     """Return entity IDs of every RF receiver this integration may listen to.
 
-    Like :func:`async_list_transmitters`, nothing here names a provider: it is
-    whatever the ``radio_frequency`` platform has registered with the
-    ``receiver`` device class.  This integration's own receiver entities are
-    left out, because hearing our own transmission back would turn every send
-    into an event.
+    Like :func:`async_list_transmitters`, the list comes from Home Assistant's
+    building block and names no provider.  It cannot come from the entity
+    registry: Home Assistant leaves ``original_device_class`` empty on
+    ``radio_frequency`` entities, so a registry filter finds nothing and the
+    picker stayed empty whatever receiver the user had installed.
+
+    This integration's own receiver entities are left out, because hearing our
+    own transmission back would turn every send into an event.
     """
     if not RF_AVAILABLE:
         return []
-    registry = er.async_get(hass)
     own_entries = {
         entry.entry_id for entry in hass.config_entries.async_entries(DOMAIN)
     }
-    receivers = [
-        entity.entity_id
-        for entity in registry.entities.values()
-        if entity.domain == TRANSMITTER_DOMAIN
-        and entity.original_device_class == RECEIVER_DEVICE_CLASS
-        and entity.config_entry_id not in own_entries
-        and entity.disabled_by is None
-    ]
-    return sorted(receivers)
+    try:
+        candidates = radio_frequency.async_get_receivers(
+            hass,
+            frequency=RF_TRANSMITTER_FREQUENCY,
+            modulation=ModulationType.OOK,
+        )
+    except HomeAssistantError as err:
+        _LOGGER.debug("No radio frequency receivers available: %s", err)
+        return []
+    return sorted(
+        entity_id
+        for entity_id in candidates
+        if transmitter_config_entry(hass, entity_id) not in own_entries
+    )
 
 
 class RfReceiverListener:
