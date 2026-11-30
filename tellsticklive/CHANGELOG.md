@@ -8,6 +8,19 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.6.0.17
+
+### Fixed
+
+- **A learned Luxorparts device gets the right identity.** The UID was derived
+  before the heard code was stored, so a new device came out as
+  `luxorparts_learned_0` and only its OFF code was usable.
+
+### After updating
+
+Restart Home Assistant, then delete any device named `luxorparts_learned_0`
+and learn the remote again.
+
 ## 3.6.0.16
 
 ### Fixed

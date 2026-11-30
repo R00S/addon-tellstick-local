@@ -2826,6 +2826,9 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                 "off": None,
                 "added": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
+            # The UID is seeded from the code, so it has to be in the pair
+            # before it is derived — otherwise every device is "..._0".
+            pair[action] = code
             uid = luxorparts_learned_uid(pair)
         else:
             uid = target

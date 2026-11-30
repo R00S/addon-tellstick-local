@@ -534,3 +534,12 @@ absent, so the learn form always answered "nothing heard" while the mirror was
 holding the frames. `_luxorparts_frames()` now gathers the listeners of the
 entry itself, the entry it mirrors and the entries that mirror it, and the
 newest frame inside the window wins.
+
+## 3.6.0.17 — seed before deriving
+
+`_async_store_luxorparts()` built its pair with `on`/`off` still `None`, called
+`luxorparts_learned_uid(pair)` and only then wrote the heard code in.  The UID
+is seeded from the first available code, so every new learned device collapsed
+to `luxorparts_learned_0`: the ON button was stored under a device whose identity
+came from nothing, and only OFF worked.  The code is now written before the UID
+is derived.
