@@ -1971,6 +1971,11 @@ def decode_triq_url(url: str) -> list[int] | None:
 #: ``{uid: {"name": str, "on": int | None, "off": int | None, "added": str}}``
 #: with the codes as the 28-bit values the send paths already speak
 #: (``25-bit frame << 3``).
+# Shown as a device type inside "Add by brand" and "Add by protocol": a
+# Luxorparts device has no house/unit to type in, it is learned from its own
+# remote, so it belongs in those lists rather than in a menu of its own.
+LX_LEARN_LABEL = "Luxorparts / Cleverio — learn from a remote"
+
 CONF_LX_LEARNED = "luxorparts_learned"
 
 #: Model of a device created from a learned Luxorparts code.

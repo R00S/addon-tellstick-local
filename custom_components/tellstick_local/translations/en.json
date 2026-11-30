@@ -330,8 +330,7 @@
             "by_protocol_raw": "Add by protocol (raw pulse)",
             "by_protocol_native": "Add by protocol (TellStick native — unit-1 fix)",
             "by_protocol_native_nofix": "Add by protocol (TellStick native — no unit fix)",
-            "generic_rf": "Add Generic RF device (record from remote)",
-            "luxorparts_learn": "Add Luxorparts device (learn from a remote)"
+            "generic_rf": "Add Generic RF device (record from remote)"
           }
         },
         "by_brand": {
@@ -417,18 +416,25 @@
           "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
           "description": "**{name}** ({protocol}/{model}) will learn house code **{house}**, unit **{unit}**.\n\nPut your 433 MHz receiver in **learn mode** now, then click **Submit** — the pairing signal is sent immediately.\n\n[📖 User Guide: Self-learning teach](https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button)"
         },
-        "luxorparts_learn": {
+        "luxorparts_capture": {
           "title": "Luxorparts — learn from a remote",
           "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
-          "description": "Press a button on your Luxorparts remote now, then click **Submit** within {seconds} seconds.\n\nThe code your receiver heard is stored and replayed verbatim, so the device sends exactly what the remote sent — no generated pair and no house/unit guesswork.\n\nLearning both buttons gives a complete switch: learn ON as a new device, then learn OFF and choose **Add the OFF button to** it.\n\n{learned} code(s) learned so far.",
+          "description": "Press a button on your Luxorparts remote now, then click **Submit** within {seconds} seconds.\n\nFor a new device press its **ON** button. The code the receiver heard is stored and replayed verbatim, so the device sends exactly what the remote sent — no generated pair and no house/unit guesswork.\n\nThe next step asks for the OFF button, so the switch can send in both directions.",
           "data": {
             "name": "Device name",
-            "button": "Which button did you press?",
             "target": "Add to"
           },
           "data_description": {
-            "name": "Used for the device name; leave empty to name it after the code.",
-            "target": "Choose a device to add this button to, or add a new one."
+            "name": "Leave empty to name it after the code.",
+            "target": "Pick a device that is still missing a button, or add a new one."
+          }
+        },
+        "luxorparts_off": {
+          "title": "Luxorparts — the OFF button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description": "**{name}** has its ON code.\n\nNow press the **OFF** button on the same remote and click **Submit** within {seconds} seconds.\n\nIf this remote has no OFF button, tick the box below and submit.",
+          "data": {
+            "skip_off": "This remote has no OFF button"
           }
         },
         "generic_rf": {
@@ -550,6 +556,8 @@
         "teach_failed": "Failed to send pairing signal. Check that the TellStick app is running.",
         "no_signal": "No signal captured — make sure rtl_433 add-on is running and press the remote button again.",
         "nothing_heard": "No Luxorparts code heard. Press a button on the remote, then submit within 5 minutes.",
+        "already_added": "That code already belongs to a learned Luxorparts device.",
+        "same_code": "That is the ON code again. Press the OFF button, or tick no OFF button.",
         "invalid_base_code": "The captured code must be 10 hex characters (40 bits), for example 6c82050eee."
       },
       "abort": {

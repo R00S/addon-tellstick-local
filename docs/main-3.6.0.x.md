@@ -501,3 +501,26 @@ Automatic add is bypassed for this protocol on purpose. House and unit carry no
 meaning here and an OFF code is indistinguishable from an ON one, so the add
 card asks which button was pressed and stores that mapping; the code is then
 replayed exactly.
+
+## 3.6.0.15 — one remote, two buttons
+
+`luxorparts_learn` was a menu entry of its own, which put a protocol-specific
+learn path next to "Add by brand" and "Add by protocol" and asked the user to
+say which button they had pressed. Both were wrong: a Luxorparts device has no
+house/unit to type in, so it belongs in the same two lists as everything else,
+and the only button whose meaning is known for certain is the one just heard.
+
+* `LX_LEARN_LABEL` ("Luxorparts / Cleverio — learn from a remote") is offered
+  by `by_brand`, `by_protocol`, `by_protocol_raw`, `by_protocol_native` and
+  `by_protocol_native_nofix`; all five route to `luxorparts_capture`. The
+  `luxorparts_learn` step and its menu entries are gone.
+* `luxorparts_capture` stores whatever is heard as the ON code (or as the
+  button a chosen existing device is missing) and, for a new device, hands
+  over to `luxorparts_off`.
+* `luxorparts_off` waits for the OFF button, refuses the ON code again
+  (`same_code`) and offers a "no OFF button" tick for one-button remotes. On
+  success it stores the pair and reloads the entry, because the switch entity
+  is built from the codes the entry had when its platform set up — the reason
+  a second button learned earlier changed the store but not the switch.
+* The discovery card carries `target`, so a card raised by an OFF press can be
+  attached to the device it belongs to instead of creating a second one.
