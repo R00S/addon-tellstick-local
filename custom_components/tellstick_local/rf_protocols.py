@@ -1173,3 +1173,73 @@ def decode_sensor_frames(timings: list[int]) -> list[dict[str, Any]]:
             if frame not in decoded:
                 decoded.append(frame)
     return decoded
+
+
+# ---------------------------------------------------------------------------
+# Luxorparts — the one protocol this project transmits without telldus-core
+# ---------------------------------------------------------------------------
+# telldus-core has no Luxorparts encoder, so this project builds the raw frame
+# itself (``const.luxorparts_build_raw_command``): 25 bits on a constant
+# period, where a 1 is a short mark and a long space and a 0 a long mark and a
+# short space, and the last space of the frame is the pause between repeats
+# rather than a data space.  Nothing about that shape can be borrowed from a
+# telldus decoder, which is why the receive path had no Luxorparts support at
+# all until now.
+_LX_MARK_SHORT = (300, 520)    # us — the encoder's 390 us mark
+_LX_MARK_LONG = (900, 1400)    # us — the encoder's 1150 us mark
+_LX_SPACE_SHORT = (240, 480)   # us — the encoder's 350 us space
+_LX_SPACE_LONG = (880, 1400)   # us — the encoder's 1110 us space
+_LX_FRAME_BITS = 25
+_LX_FRAME_PAUSE = 1500         # us — the pause a frame ends with (at least)
+
+
+def _lx_in(value: int, bounds: tuple[int, int]) -> bool:
+    """Return True when *value* lies inside *bounds*."""
+    return bounds[0] <= value <= bounds[1]
+
+
+def decode_luxorparts(timings: list[int]) -> dict[str, Any] | None:
+    """Decode one Luxorparts frame and return its 25-bit code.
+
+    The code is what ``const.luxorparts_build_raw_command()`` shifts left by
+    three before transmitting, so ``code << 3`` is the 28-bit value the send
+    paths and the generated-code tables speak.
+
+    Returns ``{"protocol": "luxorparts", "code": <25-bit int>}`` or None.
+    """
+    sequence = to_microseconds(timings)
+    need = _LX_FRAME_BITS * 2
+    if len(sequence) < need:
+        return None
+    for start in range(len(sequence) - need + 1):
+        code = 0
+        position = start
+        ok = True
+        for bit_index in range(_LX_FRAME_BITS):
+            mark = sequence[position]
+            if _lx_in(mark, _LX_MARK_SHORT):
+                bit = 1
+            elif _lx_in(mark, _LX_MARK_LONG):
+                bit = 0
+            else:
+                ok = False
+                break
+            space = sequence[position + 1] if position + 1 < len(sequence) else 0
+            if bit_index == _LX_FRAME_BITS - 1:
+                # The last space is the pause between repeats; when the
+                # capture stops at the end of the frame there is none.
+                if space and space < _LX_FRAME_PAUSE:
+                    ok = False
+                    break
+            elif bit:
+                if not _lx_in(space, _LX_SPACE_LONG):
+                    ok = False
+                    break
+            elif not _lx_in(space, _LX_SPACE_SHORT):
+                ok = False
+                break
+            code = (code << 1) | bit
+            position += 2
+        if ok:
+            return {"protocol": "luxorparts", "code": code}
+    return None

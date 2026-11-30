@@ -101,5 +101,7 @@ async def async_get_config_entry_diagnostics(
             "codes_decoded": listener.decoded,
             "last_event": listener.last_event,
             "last_signal": listener.last_signal,
+            "last_luxorparts": listener.last_luxorparts,
+            "luxorparts": listener.luxorparts[-5:],
         }
     return result

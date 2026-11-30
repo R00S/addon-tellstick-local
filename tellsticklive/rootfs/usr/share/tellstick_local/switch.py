@@ -141,6 +141,7 @@ async def async_setup_entry(
                 timings_on=device_cfg.get("timings_on"),
                 timings_off=device_cfg.get("timings_off"),
                 repeat_count=device_cfg.get("repeat_count", 10),
+                codes=device_cfg.get("codes"),
             )
         )
     if stored_entities:
@@ -199,6 +200,7 @@ async def async_setup_entry(
             timings_on=stored.get("timings_on"),
             timings_off=stored.get("timings_off"),
             repeat_count=stored.get("repeat_count", 10),
+            codes=stored.get("codes"),
         )
         async_add_entities([entity])
 
@@ -229,6 +231,7 @@ class TellStickSwitch(TellStickEntity, SwitchEntity):
         timings_on: list[int] | None = None,
         timings_off: list[int] | None = None,
         repeat_count: int = 10,
+        codes: dict[str, Any] | None = None,
     ) -> None:
         """Initialize a TellStick switch."""
         super().__init__(
@@ -249,6 +252,9 @@ class TellStickSwitch(TellStickEntity, SwitchEntity):
         self._timings_on: list[int] | None = timings_on
         self._timings_off: list[int] | None = timings_off
         self._repeat_count: int = repeat_count
+        # A Luxorparts code learned from a remote: the exact code to replay,
+        # because a learned device has no house/unit to generate one from.
+        self._lx_codes: dict[str, Any] = dict(codes or {})
         # Generic RF switches have no state feedback — assumed state
         if protocol == PROTOCOL_GENERIC_RF:
             self._attr_assumed_state = True
@@ -342,18 +348,19 @@ class TellStickSwitch(TellStickEntity, SwitchEntity):
         Bypasses telldusd protocol registration entirely — sends the raw
         OOK-PWM pulse train directly to the TellStick hardware.
         """
-        try:
-            house_int = int(self._house) if self._house else 0
-            unit_int = int(self._unit) if self._unit else 0
-        except (TypeError, ValueError):
-            _LOGGER.warning(
-                "LX raw TX: invalid house=%r unit=%r", self._house, self._unit,
-            )
-            return
-
         # Extract variant suffix (e.g. "selflearning-switch:lx_live" → "lx_live")
         variant = self._model.split(":", 1)[1] if ":" in self._model else ""
-        codes = luxorparts_generate_codes(house_int, unit_int)
+        codes = dict(self._lx_codes)
+        if not codes:
+            try:
+                house_int = int(self._house) if self._house else 0
+                unit_int = int(self._unit) if self._unit else 0
+            except (TypeError, ValueError):
+                _LOGGER.warning(
+                    "LX raw TX: invalid house=%r unit=%r", self._house, self._unit,
+                )
+                return
+            codes = luxorparts_generate_codes(house_int, unit_int)
 
         code = codes.get(action)
         if code is None:

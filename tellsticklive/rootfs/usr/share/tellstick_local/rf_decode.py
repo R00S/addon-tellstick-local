@@ -36,14 +36,18 @@ from __future__ import annotations
 from typing import Any
 
 try:  # package import (Home Assistant)
+    from .const import luxorparts_generate_codes
     from .protocol_encoders import encode_command
     from .protocol_encoders import raw_frame_to_timings
     from .rf_protocols import decode_frames as decode_pulse_frames
+    from .rf_protocols import decode_luxorparts as decode_luxorparts_frame
     from .rf_protocols import decode_sensor_frames
 except ImportError:  # pragma: no cover - plain-Python test context
+    from const import luxorparts_generate_codes  # type: ignore
     from protocol_encoders import encode_command  # type: ignore
     from protocol_encoders import raw_frame_to_timings  # type: ignore
     from rf_protocols import decode_frames as decode_pulse_frames  # type: ignore
+    from rf_protocols import decode_luxorparts as decode_luxorparts_frame  # type: ignore
     from rf_protocols import decode_sensor_frames  # type: ignore
 
 TICK_US = 10
@@ -339,3 +343,100 @@ def event_raw(decoded: dict[str, Any]) -> str:
     if decoded.get("level"):
         parts.append(f"level:{decoded['level']}")
     return ";".join(parts) + ";"
+
+
+# ---------------------------------------------------------------------------
+# Luxorparts — transmit without telldus-core, so receive without it too
+# ---------------------------------------------------------------------------
+# A Luxorparts frame is not a telldus protocol: this project builds the raw
+# pulse train itself.  Nothing in the encoder round-trip above can match it,
+# so a received frame is decoded structurally and then resolved against the
+# codes a device would actually send.
+
+
+def decode_luxorparts(timings: list[int]) -> dict[str, Any] | None:
+    """Decode one Luxorparts frame.
+
+    Returns ``{"protocol": "luxorparts", "code": <25-bit int>}`` or None.
+    """
+    return decode_luxorparts_frame(timings)
+
+
+def _lx_bits(code: Any) -> int | None:
+    """Return the 25 on-air bits of a stored 28-bit Luxorparts code."""
+    try:
+        return int(code) >> 3
+    except (TypeError, ValueError):
+        return None
+
+
+def luxorparts_device_codes(config: dict[str, Any]) -> dict[str, int]:
+    """Return the ON/OFF codes a stored Luxorparts device transmits.
+
+    A learned device carries the exact codes captured from its remote; a
+    generated device gets them from the same helper the send path uses.
+    """
+    stored = config.get("codes")
+    if isinstance(stored, dict) and (stored.get("on") or stored.get("off")):
+        return {
+            action: int(value)
+            for action, value in stored.items()
+            if action in ("on", "off") and value is not None
+        }
+    try:
+        house = int(str(config.get("house", "") or 0))
+        unit = int(str(config.get("unit", "") or 0))
+    except (TypeError, ValueError):
+        return {}
+    try:
+        return dict(luxorparts_generate_codes(house, unit))
+    except (KeyError, ValueError):
+        return {}
+
+
+def luxorparts_targets(
+    devices: dict[str, Any], learned: dict[str, Any] | None = None
+) -> list[tuple[str, str, int]]:
+    """Return ``(uid, method, 25-bit code)`` for every Luxorparts code known.
+
+    Learned remotes come first: a learned code is ground truth, so it wins
+    over a generated one that happens to decode to the same bits.
+    """
+    targets: list[tuple[str, str, int]] = []
+    for uid, entry in (learned or {}).items():
+        if not isinstance(entry, dict):
+            continue
+        for action, method in (("on", "turnon"), ("off", "turnoff")):
+            bits = _lx_bits(entry.get(action))
+            if bits is not None:
+                targets.append((uid, method, bits))
+    for uid, config in (devices or {}).items():
+        if not isinstance(config, dict):
+            continue
+        if str(config.get("protocol", "") or "").lower() != "luxorparts":
+            continue
+        for action, method in (("on", "turnon"), ("off", "turnoff")):
+            bits = _lx_bits(luxorparts_device_codes(config).get(action))
+            if bits is not None:
+                targets.append((uid, method, bits))
+    return targets
+
+
+def match_luxorparts(
+    timings: list[int],
+    devices: dict[str, Any],
+    learned: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Decode a received Luxorparts frame and name the device that sent it.
+
+    Returns ``{"uid", "method", "code"}`` or None.  An unknown code decodes
+    too (``uid`` is None): that is what the learn flow stores.
+    """
+    frame = decode_luxorparts_frame(timings)
+    if frame is None:
+        return None
+    code = int(frame["code"])
+    for uid, method, bits in luxorparts_targets(devices, learned):
+        if bits == code:
+            return {"uid": uid, "method": method, "code": code}
+    return {"uid": None, "method": "", "code": code}

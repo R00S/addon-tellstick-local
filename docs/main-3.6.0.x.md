@@ -439,3 +439,36 @@ on the list, so no reload is required.
 Un-ignoring a single device already reset that state (`async_step_manage_ignored`);
 this is the same reset for the whole list.  The default-ticked ignore box is
 unchanged — this release makes the state it creates reversible in one click.
+
+## 3.6.0.12 — hearing and learning Luxorparts
+
+Luxorparts is the one protocol this project transmits *without* telldus-core:
+telldusd has no encoder, so `const.luxorparts_build_raw_command()` builds the
+raw frame itself.  The receive side had no counterpart, which is why toggling a
+Luxorparts device produced nothing on an SDR hub — the burst was heard and
+dropped, not suppressed.
+
+Three pieces:
+
+* `rf_protocols.decode_luxorparts()` — 25 bits of constant-period PWM (a 1 is a
+  390 µs mark and a 1110 µs space, a 0 a 1150 µs mark and a 350 µs space), with
+  the frame's final space replaced by the pause between repeats.  It scans the
+  train because the inter-packet gap (~2.25 ms) is below `_REPEAT_GAP_US`, so
+  the shared repeat splitter does not separate these frames.
+* `rf_decode.match_luxorparts()` — resolves the decoded code against what a
+  stored Luxorparts device would send (learned codes first, then the generated
+  pair from `luxorparts_generate_codes()`), so a known device gets an event and
+  an unknown code comes back with `uid: None` for the learn flow.
+* `RfReceiverListener.luxorparts` — the last 20 decoded codes with timestamps,
+  also exposed in diagnostics as `rf_receivers.last_luxorparts`.
+
+Reverse learning is `TellStickLocalAddDeviceFlow.async_step_luxorparts_learn`:
+press the remote, submit within five minutes, and the newest captured code is
+stored in `options["luxorparts_learned"]` together with a device whose `codes`
+are replayed verbatim by `switch._send_luxorparts_raw()`.  An unknown Luxorparts
+event is deliberately **not** auto-added: a device made from a captured code
+must hold that code to transmit it, and only the learn flow stores it.
+
+`tests/test_rf_luxorparts.py` cuts the transmitted bytes into timings (with the
+2 ms inter-packet pause) and round-trips every shape, and checks that arctech
+and everflourish frames are not mistaken for Luxorparts.

@@ -1961,3 +1961,35 @@ def decode_triq_url(url: str) -> list[int] | None:
     except (ValueError, TypeError, base64.binascii.Error):
         return None
 
+
+
+# ---------------------------------------------------------------------------
+# Luxorparts codes learned from a remote
+# ---------------------------------------------------------------------------
+#: Codes captured by pressing a physical Luxorparts remote.  Stored per entry
+#: because a remote only exists in the home that pressed it.  Shape:
+#: ``{uid: {"name": str, "on": int | None, "off": int | None, "added": str}}``
+#: with the codes as the 28-bit values the send paths already speak
+#: (``25-bit frame << 3``).
+CONF_LX_LEARNED = "luxorparts_learned"
+
+#: Model of a device created from a learned Luxorparts code.
+LX_LEARNED_MODEL = "selflearning-switch:learned"
+
+
+def luxorparts_learned_uid(codes: dict[str, Any]) -> str:
+    """Return the stable UID of a learned Luxorparts code pair.
+
+    The code itself is the identity: two presses of the same remote button
+    always land on the same device, and a pair that only has one button so far
+    keeps the UID when the other button is learned later via the ON code.
+
+    >>> luxorparts_learned_uid({"on": 0x5e14538})
+    'luxorparts_learned_5e14538'
+    >>> luxorparts_learned_uid({"off": 0x5e14538}) == luxorparts_learned_uid({"on": 0x5e14538})
+    True
+    """
+    seed = codes.get("on")
+    if seed is None:
+        seed = codes.get("off")
+    return f"luxorparts_learned_{int(seed or 0):x}"

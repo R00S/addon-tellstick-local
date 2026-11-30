@@ -55,6 +55,7 @@ from .const import (
     CONF_DEVICES,
     CONF_EVENT_PORT,
     CONF_IGNORED_UIDS,
+    CONF_LX_LEARNED,
     CONF_MIRROR_OF,
     CONF_RF_RECEIVERS,
     CONF_RF_TRANSMITTER,
@@ -553,6 +554,7 @@ async def _start_receiver_listener(
     entry: ConfigEntry,
     devices: Callable[[], dict[str, Any]],
     emit: Callable[[Any], None],
+    learned: Callable[[], dict[str, Any]] | None = None,
 ) -> None:
     """Hear codes on the radio_frequency receivers this hub was set up with.
 
@@ -571,7 +573,7 @@ async def _start_receiver_listener(
         ", ".join(chosen_receivers),
     )
     receiver_listener = RfReceiverListener(
-        hass, chosen_receivers, devices, emit
+        hass, chosen_receivers, devices, emit, learned
     )
     await receiver_listener.async_start()
     entry.async_on_unload(receiver_listener.async_stop)
@@ -782,6 +784,7 @@ async def _setup_mirror_entry(
         entry,
         lambda: primary_entry.options.get(CONF_DEVICES, {}),
         lambda received: _handle_event(hass, primary_entry, received),
+        lambda: primary_entry.options.get(CONF_LX_LEARNED, {}),
     )
 
     if isinstance(controller, TellStickController):
@@ -1154,6 +1157,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry,
         lambda: entry.options.get(CONF_DEVICES, {}),
         lambda received: _handle_event(hass, entry, received),
+        lambda: entry.options.get(CONF_LX_LEARNED, {}),
     )
 
     if isinstance(controller, TellStickController):
@@ -2077,6 +2081,17 @@ def _process_unknown_event(
     # unless the user has explicitly enabled it.  telldusd cross-decodes
     # arctech signals as sartano phantoms; this is the simplest workaround.
     protocol = params.get("protocol", "")
+    if protocol == "luxorparts":
+        # A Luxorparts code carries no house/unit, and a device made from one
+        # must hold the code itself to be able to send it.  Only the learn
+        # flow stores that, so an unknown code is left for it instead of
+        # becoming a switch that cannot transmit.
+        _LOGGER.info(
+            "Heard unlearned Luxorparts code %s — add it with 'Learn from a "
+            "remote'",
+            device_uid,
+        )
+        return
     if protocol == "sartano":
         detect_sartano = entry.options.get(
             CONF_DETECT_SARTANO, DEFAULT_DETECT_SARTANO

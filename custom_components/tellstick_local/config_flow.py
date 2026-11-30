@@ -5,6 +5,7 @@ import asyncio
 import logging
 import os
 import secrets
+import time
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -55,6 +56,7 @@ from .const import (
     CONF_DEVICES,
     CONF_EVENT_PORT,
     CONF_IGNORED_UIDS,
+    CONF_LX_LEARNED,
     CONF_MIRROR_OF,
     CONF_RF_RECEIVERS,
     CONF_RF_TRANSMITTER,
@@ -71,10 +73,12 @@ from .const import (
     ENCODING_RAW,
     ENTRY_DEVICE_ID_MAP,
     ENTRY_MIRRORS,
+    ENTRY_RECEIVER_LISTENER,
     ENTRY_TELLSTICK_CONTROLLER,
     GENERIC_RF_TYPE_COVER,
     GENERIC_RF_TYPE_LIGHT,
     GENERIC_RF_TYPE_SWITCH,
+    LX_LEARNED_MODEL,
     PROTOCOL_GENERIC_RF,
     PROTOCOL_MODEL_LABELS,
     PROTOCOL_MODEL_MAP,
@@ -91,6 +95,7 @@ from .const import (
     luxorparts_build_raw_command,
     parse_rtl433_pulse_analysis,
     luxorparts_generate_codes,
+    luxorparts_learned_uid,
     luxorparts_picker_pairs,
     normalize_rf_model,
 )
@@ -111,6 +116,11 @@ _LOGGER = logging.getLogger(__name__)
 # Prefix used in the discovery dropdown to distinguish "Add to device"
 # selections from "Replace device" selections.
 _GROUP_PREFIX = "group_"
+
+# Seconds a Luxorparts code captured on a receiver stays available to the
+# learn form.  Long enough to press and walk back, short enough that last
+# week's press cannot be turned into a device by accident.
+_LX_LEARN_WINDOW = 300.0
 
 
 def _normalize_mac(mac: str) -> str:
@@ -2687,11 +2697,139 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
         if backend == BACKEND_NET:
             return self.async_show_menu(
                 step_id="user",
-                menu_options=["by_brand", "by_protocol_native", "by_protocol_native_nofix"],
+                menu_options=[
+                    "by_brand",
+                    "by_protocol_native",
+                    "by_protocol_native_nofix",
+                    "luxorparts_learn",
+                ],
             )
         return self.async_show_menu(
             step_id="user",
-            menu_options=["by_brand", "by_protocol"],
+            menu_options=["by_brand", "by_protocol", "luxorparts_learn"],
+        )
+
+    async def async_step_luxorparts_learn(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a Luxorparts device by pressing its own remote.
+
+        Luxorparts receivers learn a code by hearing it, and the remote is the
+        only source of truth for what a given button sends.  Storing the
+        captured code and replaying it verbatim means a device learned this
+        way never depends on a generated pair or on guessing house/unit.
+        """
+        entry = self._get_entry()
+        learned = dict(entry.options.get(CONF_LX_LEARNED, {}))
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            entry_data = self.hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+            listener = (entry_data or {}).get(ENTRY_RECEIVER_LISTENER)
+            captured: dict[str, Any] | None = None
+            for frame in reversed(getattr(listener, "luxorparts", []) or []):
+                if time.time() - float(frame.get("at") or 0) > _LX_LEARN_WINDOW:
+                    continue
+                captured = frame
+                break
+
+            if captured is None:
+                errors["base"] = "nothing_heard"
+            else:
+                code = int(captured["bits"]) << 3
+                action = "on" if user_input.get("button", "on") == "on" else "off"
+                target = user_input.get("target", "") or ""
+                name = (user_input.get("name") or "").strip()
+                if target and target in learned:
+                    uid = target
+                    pair = dict(learned[uid])
+                else:
+                    used = {
+                        value
+                        for item in learned.values()
+                        for value in (item.get("on"), item.get("off"))
+                        if value is not None
+                    }
+                    if code in used:
+                        return self.async_abort(reason="already_added")
+                    pair = {
+                        "name": name or f"Luxorparts {captured['code']}",
+                        "on": None,
+                        "off": None,
+                        "added": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    }
+                    pair[action] = code
+                    uid = luxorparts_learned_uid(pair)
+                pair[action] = code
+                if name:
+                    pair["name"] = name
+                learned[uid] = pair
+
+                codes = {
+                    key: pair[key] for key in ("on", "off") if pair.get(key) is not None
+                }
+                devices = dict(entry.options.get(CONF_DEVICES, {}))
+                devices[uid] = {
+                    CONF_DEVICE_NAME: pair.get("name", uid),
+                    CONF_DEVICE_PROTOCOL: "luxorparts",
+                    CONF_DEVICE_MODEL: LX_LEARNED_MODEL,
+                    CONF_DEVICE_HOUSE: pair.get("house", ""),
+                    CONF_DEVICE_UNIT: pair.get("unit", ""),
+                    CONF_DEVICE_ENCODING: "",
+                    "codes": codes,
+                    "params": {},
+                }
+                new_options = dict(entry.options)
+                new_options[CONF_DEVICES] = devices
+                new_options[CONF_LX_LEARNED] = learned
+                self.hass.config_entries.async_update_entry(
+                    entry, options=new_options
+                )
+                (entry_data or {}).setdefault("_discovered_uids", set()).add(uid)
+                synthetic = RawDeviceEvent(
+                    raw=(
+                        "class:command;protocol:luxorparts;"
+                        f"model:{normalize_rf_model(LX_LEARNED_MODEL)};"
+                        f"house:{pair.get('house', '')};unit:{pair.get('unit', '')};"
+                        f"method:turn{action};"
+                        f"_catalog_model:{LX_LEARNED_MODEL};"
+                        f"_device_uid:{uid};"
+                    ),
+                    controller_id=0,
+                )
+                async_dispatcher_send(
+                    self.hass,
+                    SIGNAL_NEW_DEVICE.format(entry.entry_id),
+                    synthetic,
+                )
+                return self.async_abort(reason="device_added")
+
+        target_options: dict[str, str] = {"": "— Add as a new device —"}
+        for uid, pair in learned.items():
+            missing = "on" if pair.get("on") is None else (
+                "off" if pair.get("off") is None else ""
+            )
+            label = pair.get("name", uid)
+            if missing:
+                label = f"Add the {missing.upper()} button to: {label}"
+            target_options[uid] = label
+
+        return self.async_show_form(
+            step_id="luxorparts_learn",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("name", default=""): str,
+                    vol.Required("button", default="on"): vol.In(
+                        {"on": "The button that turns it ON", "off": "The button that turns it OFF"}
+                    ),
+                    vol.Optional("target", default=""): vol.In(target_options),
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "seconds": str(int(_LX_LEARN_WINDOW)),
+                "learned": str(len(learned)),
+            },
         )
 
     async def async_step_by_brand(

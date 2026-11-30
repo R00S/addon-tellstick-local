@@ -56,7 +56,14 @@ from .const import (
 )
 from .client import RawDeviceEvent, SensorEvent
 from .protocol_encoders import encode_command, raw_frame_to_timings
-from .rf_decode import decode_candidates, decode_sensors, event_raw, match_devices
+from .rf_decode import (
+    decode_candidates,
+    decode_luxorparts as decode_luxorparts_frame,
+    decode_sensors,
+    event_raw,
+    match_devices,
+    match_luxorparts,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -374,12 +381,20 @@ class RfReceiverListener:
         receivers: list[str],
         devices: Callable[[], dict[str, Any]] | dict[str, Any],
         emit: Callable[[Any], None],
+        learned: Callable[[], dict[str, Any]] | dict[str, Any] | None = None,
     ) -> None:
         """Remember what to listen to and where decoded events go."""
         self.hass = hass
         self.receivers = [r for r in receivers or [] if r]
         self.devices = devices
         self.emit = emit
+        # Luxorparts codes learned from a remote, supplied by the entry.
+        self.learned = learned
+        # Recent Luxorparts frames, newest last: what a press produced even
+        # when no device claims it.  The learn flow reads this; it is bounded
+        # because only the last few presses matter.
+        self.luxorparts: list[dict[str, Any]] = []
+        self.last_luxorparts: dict[str, Any] | None = None
         self._unsubs: dict[str, Callable[[], None]] = {}
         self._state_unsub: Callable[[], None] | None = None
         self._retry_unsub: Callable[[], None] | None = None
@@ -520,6 +535,27 @@ class RfReceiverListener:
             "modulation": str(getattr(signal, "modulation", "") or ""),
         }
 
+        # A Luxorparts frame is not a telldus protocol, so it is captured here
+        # before any matching: the learn flow needs the code itself, whether or
+        # not a device already claims it.
+        luxor_frame = decode_luxorparts_frame(timings)
+        if luxor_frame is not None:
+            capture = {
+                "code": f"0x{int(luxor_frame['code']) << 3:x}",
+                "bits": int(luxor_frame["code"]),
+                "pulses": len(timings),
+                "at": time.time(),
+                "receiver": entity_id,
+            }
+            self.luxorparts.append(capture)
+            del self.luxorparts[:-20]
+            self.last_luxorparts = capture
+            _LOGGER.info(
+                "Heard Luxorparts code %s on RF receiver %s",
+                capture["code"],
+                entity_id,
+            )
+
         events, sensors = self._decode(timings)
         if not events and not sensors:
             _LOGGER.debug(
@@ -588,6 +624,28 @@ class RfReceiverListener:
         """Return decoded events and sensor readings for one received train."""
         devices = self.devices() if callable(self.devices) else self.devices
         raws: list[str] = []
+
+        # Luxorparts first: a raw frame this project builds itself, which no
+        # telldus encoder can match.  A learned code is ground truth.
+        learned = self.learned() if callable(self.learned) else self.learned
+        luxor = match_luxorparts(timings, devices or {}, learned or {})
+        if luxor is not None and luxor.get("uid"):
+            uid = str(luxor["uid"])
+            config = (
+                (devices or {}).get(uid)
+                or (learned or {}).get(uid)
+                or {}
+            )
+            raw = event_raw(
+                {
+                    "protocol": "luxorparts",
+                    "model": "selflearning",
+                    "house": config.get("house", ""),
+                    "unit": config.get("unit", ""),
+                    "method": luxor.get("method", ""),
+                }
+            )
+            return [f"_device_uid:{uid};{raw}"], decode_sensors(timings)
 
         for uid, method, level in match_devices(timings, devices or {}):
             config = (devices or {}).get(uid, {})
