@@ -54,9 +54,9 @@ from .const import (
     RF_TRANSMITTER_FREQUENCY,
     RF_TRANSMITTER_REPEATS,
 )
-from .client import RawDeviceEvent
+from .client import RawDeviceEvent, SensorEvent
 from .protocol_encoders import encode_command, raw_frame_to_timings
-from .rf_decode import decode_candidates, event_raw, match_devices
+from .rf_decode import decode_candidates, decode_sensors, event_raw, match_devices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -507,8 +507,8 @@ class RfReceiverListener:
         if not _on_our_band(signal):
             return
 
-        events = self._decode(timings)
-        if not events:
+        events, sensors = self._decode(timings)
+        if not events and not sensors:
             _LOGGER.debug(
                 "RF receiver %s heard a code this integration cannot decode", entity_id
             )
@@ -527,12 +527,52 @@ class RfReceiverListener:
             self.hass.loop.call_soon(
                 self.emit, RawDeviceEvent(raw=raw, controller_id=0)
             )
+
+        for sensor in sensors:
+            for data_type, value in sensor.get("readings") or []:
+                key = "sensor:{protocol}:{id}:{data_type}".format(
+                    protocol=sensor.get("protocol", ""),
+                    id=sensor.get("sensor_id", ""),
+                    data_type=data_type,
+                )
+                if now - self._last.get(key, 0.0) < self.DEDUPE_SECONDS:
+                    continue
+                self._last[key] = now
+                self.decoded += 1
+                self.last_event = {
+                    "receiver": entity_id,
+                    "sensor": {
+                        "protocol": sensor.get("protocol", ""),
+                        "model": sensor.get("model", ""),
+                        "sensor_id": sensor.get("sensor_id"),
+                        "data_type": data_type,
+                        "value": value,
+                    },
+                }
+                _LOGGER.info(
+                    "Heard on RF receiver %s: %s %s %s=%s",
+                    entity_id,
+                    sensor.get("protocol", ""),
+                    sensor.get("model", ""),
+                    sensor.get("sensor_id"),
+                    value,
+                )
+                self.hass.loop.call_soon(
+                    self.emit,
+                    SensorEvent(
+                        sensor_id=int(sensor.get("sensor_id") or 0),
+                        protocol=sensor.get("protocol"),
+                        model=sensor.get("model"),
+                        data_type=data_type,
+                        value=value,
+                    ),
+                )
         if len(self._last) > 128:
             cutoff = now - self.DEDUPE_SECONDS
             self._last = {k: v for k, v in self._last.items() if v >= cutoff}
 
-    def _decode(self, timings: list[int]) -> list[str]:
-        """Return decoded event strings for one received train."""
+    def _decode(self, timings: list[int]) -> tuple[list[str], list[dict[str, Any]]]:
+        """Return decoded events and sensor readings for one received train."""
         devices = self.devices() if callable(self.devices) else self.devices
         raws: list[str] = []
 
@@ -550,13 +590,14 @@ class RfReceiverListener:
             )
             # The store key is authoritative: shared codes get a suffix.
             raws.append(f"_device_uid:{uid};{raw}")
+        sensors = decode_sensors(timings)
         if raws:
-            return raws
+            return raws, sensors
 
         candidates = decode_candidates(timings)
         if not candidates:
-            return []
-        return [event_raw(candidates[0])]
+            return [], sensors
+        return [event_raw(candidates[0])], sensors
 
 
 def _on_our_band(signal: Any) -> bool:

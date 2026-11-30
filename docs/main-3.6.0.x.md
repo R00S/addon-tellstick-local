@@ -279,3 +279,94 @@ and `unit 2`), so the decoder was never the problem.
   `rf_decode.decode_candidates`, so a temperature sensor heard through a
   receiver hub cannot produce a sensor entity yet. Through a TellStick they
   work, because the hardware decodes them.
+
+## 3.6.0.8 — decode every protocol we can send
+
+### Why
+
+3.6.0.7 made a receiver hub hear arctech.  Everything else — every protocol the
+encoders in `protocol_encoders.py` can already transmit — stayed invisible,
+because a `radio_frequency` receiver hands us raw OOK timings and telldus-core
+only ever contained the *interpretation* half: `Protocol*::decodeData()` takes
+an already demodulated `data` value, and the demodulation lives in the TellStick
+firmware.  Sensors had no path at all: a raw `class:sensor` frame is not a
+device, so `_handle_raw_event` deliberately ignores it.
+
+This release adds the missing half instead of porting more of telldus:
+`rf_protocols.py` reads the frames our own encoders write.
+
+### Design
+
+- `rf_protocols.py` (new, no Home Assistant imports): one structural decoder
+  per protocol, each the inverse of the encoder for the same protocol.  A
+  duration is matched relative to the protocol's own value (30%, 90 us floor),
+  so receiver quantisation, component spread, or the 320/1020 us a real
+  code-switch remote transmits where telldus' characters say 360/1070 us all
+  decode to the same event.
+- Decoders return `None` rather than a guess: a wrong code auto-adds a phantom
+  device, which is worse than naming nothing.
+- `rf_decode.decode_candidates()` now ends in `rf_protocols.decode_frames()`.
+  The old enumerable arctech code-switch decoder is gone — it regenerated 512
+  frames and matched them anywhere in the train, and false-positived on a
+  doorbell frame; the structural decoder supersedes it.
+- `rf_decode.decode_sensors()` and `RfReceiverListener` emit a decoded reading
+  as a `SensorEvent`, the exact event a TellStick's own radio produces, so
+  `_handle_sensor_event` auto-add, `sensor.py` and the bus event are unchanged.
+
+### Coverage
+
+Commands: arctech self-learning / code switch / doorbell, comen, waveman,
+sartano, yidong, everflourish, upm, fuhaote, x10, brateck, hasta (v1 and
+selflearningv2), ikea, silvanchip (KP100, Ecosavers), risingsun (code switch and
+self-learning).
+
+Sensors: fineoffset (Telldus/Nexa temperature-humidity, temperature-only and
+negative temperatures) — a faithful port of `ProtocolFineoffset::decodeData`,
+including its id/temperature/humidity nibble layout and the 0xFF humidity rule.
+
+Not covered: **mandolyn and oregon**.  telldus-core does not contain their pulse
+framing either, and unlike the protocols above there is no encoder here to
+derive it from, so wiring them up needs captures or the firmware source.  They
+keep working through a TellStick, whose radio decodes them.
+
+Per-protocol notes:
+
+- sartano/yidong invert the code-switch alphabet: there `$k$k` is a 1 and
+  `$kk$` a 0 (ProtocolSartano), the opposite of arctech code switch.
+- hasta's button is the *high* nibble of the command byte and the unit the low
+  nibble; the v1 frame drops its final space, which the reader tolerates.
+- ikea's checksum symbol is a 1 when its bit count is even, and the level/fade
+  field is sent least-significant bit first.
+- ikea on/off and dimmer share one frame shape, so a decoded on/off reports
+  `selflearning-switch` and only a real dim reports a level.
+
+### Verification
+
+`python tests/test_rf_decode.py` (plain Python, no Home Assistant):
+
+- round trip for every protocol above: encode → timings → decode → the same
+  protocol/model/house/unit/method(/level);
+- tolerance: 12% slower clocks, a doubled frame with a 20 ms gap, a leading
+  space, and code switch rescaled from 360/1070 to 320/1020 us;
+- fineoffset frames for id/temperature/humidity, a negative temperature and a
+  temperature-only sensor;
+- noise decodes to nothing.
+
+Result: ALL PASSED.  `pyflakes` on the touched files: only the pre-existing
+`CONF_DEVICE_ENCODING` re-export note in `rf_transport.py`.
+
+**Not verified:** there is no on-air capture behind this change.  The tests
+prove the decoders invert our encoders and tolerate timing spread; they do not
+prove any particular receiver's slicer reports these durations.  Watch
+`Heard on RF receiver ...` and the `rf_receivers` diagnostics block on a real
+box.
+
+### Files
+
+- `custom_components/tellstick_local/rf_protocols.py` (new)
+- `custom_components/tellstick_local/rf_decode.py` — sensor entry point, new
+  candidate source, legacy code-switch enumeration removed
+- `custom_components/tellstick_local/rf_transport.py` — `_decode` returns
+  `(raws, sensors)` and emits `SensorEvent`
+- `tests/test_rf_decode.py` — coverage above
+- `tellsticklive/CHANGELOG.md`, version 3.6.0.7 → 3.6.0.8

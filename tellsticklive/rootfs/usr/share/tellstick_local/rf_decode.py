@@ -16,12 +16,17 @@ Two strategies, in the order the caller uses them:
     path, because both use the same encoder.
 
 ``decode_candidates``
-    A train that matches nothing we know is parsed structurally, which is only
-    possible for protocols whose frame is self-describing.  Today that is
-    arctech self-learning (house/unit/method live in the frame) and arctech
-    code switch (a small, enumerable set of frames).  The result feeds device
-    discovery; a receiver hears plenty this project cannot name, which simply
-    returns an empty list.
+    A train that matches nothing we know is parsed structurally, so a remote
+    that was never added still gets a name.  arctech self-learning and code
+    switch are decoded inline below; every other protocol this project can
+    encode has its own pulse-level decoder in :mod:`rf_protocols`.  The result
+    feeds device discovery; a receiver hears plenty this project cannot name
+    (other manufacturers' remotes), which simply returns an empty list.
+
+``decode_sensors``
+    Sensor protocols have no house/unit and are not controllable at all, so a
+    reading becomes the sensor event a TellStick's own radio would produce.
+    Today that is fineoffset (the Telldus/Nexa temperature-humidity sensor).
 
 No Home Assistant imports live in this module on purpose: it must be importable
 (and testable) with plain Python.
@@ -31,13 +36,15 @@ from __future__ import annotations
 from typing import Any
 
 try:  # package import (Home Assistant)
-    from .protocol_encoders import _arctech_codeswitch_train
     from .protocol_encoders import encode_command
     from .protocol_encoders import raw_frame_to_timings
+    from .rf_protocols import decode_frames as decode_pulse_frames
+    from .rf_protocols import decode_sensor_frames
 except ImportError:  # pragma: no cover - plain-Python test context
-    from protocol_encoders import _arctech_codeswitch_train  # type: ignore
     from protocol_encoders import encode_command  # type: ignore
     from protocol_encoders import raw_frame_to_timings  # type: ignore
+    from rf_protocols import decode_frames as decode_pulse_frames  # type: ignore
+    from rf_protocols import decode_sensor_frames  # type: ignore
 
 TICK_US = 10
 
@@ -203,33 +210,6 @@ def decode_arctech_selflearning(ticks: list[int]) -> dict[str, Any] | None:
     return None
 
 
-def decode_arctech_codeswitch(ticks: list[int]) -> dict[str, Any] | None:
-    """Decode an arctech code-switch train, or return None.
-
-    Code-switch trains are short and fully enumerable — 16 houses x 16 units x
-    two methods — so the decoder regenerates the candidates with the encoder and
-    matches the received train against them.  That keeps one source of truth for
-    the wire format instead of a second, hand-written parser.
-    """
-    for letter_index in range(16):
-        letter = chr(ord("A") + letter_index)
-        for unit in range(1, 17):
-            for method in ("turnon", "turnoff"):
-                train = _arctech_codeswitch_train(letter, unit, method)
-                if not train:
-                    continue
-                if _window(ticks, tuple(train)):
-                    return {
-                        "protocol": "arctech",
-                        "model": "codeswitch",
-                        "house": letter,
-                        "unit": str(unit),
-                        "method": method,
-                        "level": 0,
-                    }
-    return None
-
-
 def decode_candidates(timings: list[int]) -> list[dict[str, Any]]:
     """Decode received timings structurally, best guess first.
 
@@ -255,8 +235,21 @@ def decode_candidates(timings: list[int]) -> list[dict[str, Any]]:
                 }
             )
         return candidates
-    decoded = decode_arctech_codeswitch(ticks)
-    return [decoded] if decoded is not None else []
+    # Every other protocol this project can encode, code switch and doorbell
+    # included.  Ordered best first: a frame that two protocols describe
+    # identically (arctech code switch and waveman send the same ON code)
+    # keeps the first name.
+    return decode_pulse_frames(timings)
+
+
+def decode_sensors(timings: list[int]) -> list[dict[str, Any]]:
+    """Decode sensor readings from a received train.
+
+    Each result is ``{"protocol", "model", "sensor_id", "readings"}`` where
+    ``readings`` is a list of ``(data_type, value)`` pairs in the shape the
+    sensor platform consumes (1 = temperature, 2 = humidity, ...).
+    """
+    return decode_sensor_frames(timings)
 
 
 def _pattern_for(command: tuple[str, str, str, str, str, Any]) -> tuple[int, ...]:
