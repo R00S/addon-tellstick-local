@@ -13,8 +13,13 @@
   digit on your own initiative — see `AGENTS.md` → *Version bumping*. The same
   rule decides the timeline file: patches in one line append a section to the
   existing `docs/<branch>-<A.B.C>.x.md`, they do not start a new file.
-  Update the version in `custom_components/tellstick_local/manifest.json`,
-  `tellsticklive/config.yaml` and the rootfs mirror manifest together.
+  Update the version in `custom_components/tellstick_local/manifest.json` and
+  the rootfs mirror
+  `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` together.
+  **Never** edit `tellsticklive/config.yaml` in a commit: it must name the last
+  release whose images exist on every arch, and `create-stable-release.yaml` /
+  `deploy.yaml` write it after a successful build (see `AGENTS.md`, issue
+  #132).
 * Update the branch history file with any missing information about what has been done in this branch
 * Update the user guide with changes made in this branch, and update any user guide links in `strings.json` (and `translations/en.json`) descriptions that link to sections whose headings have changed (links appear as markdown in `"description"` fields and use anchors of the form `docs/USER_GUIDE.md#section-anchor`)
 * When mirroring changes from `custom_components/tellstick_local/` to `tellsticklive/rootfs/usr/share/tellstick_local/`, verify the two files are identical after the change (e.g. `diff custom_components/tellstick_local/<file> tellsticklive/rootfs/usr/share/tellstick_local/<file>` should produce no output)

@@ -364,9 +364,16 @@ Once paired, you can control the device with normal on/off commands through the
 
 ### 🟡 Luxorparts / Cleverio 50969, 50970, 50972 — Beta (Duo / Net v1)
 
-On/off works on **TellStick Duo** and on an original **TellStick Net (v1)** using raw
-RF pulse encoding with pre-captured Telldus Live codes. Two separate device types,
-each with one list of on/off pairs behind one slider:
+On/off works on **TellStick Duo** and on an original **TellStick Net (v1)**.
+
+**Learned from the remote (recommended):** add the device by brand **"Luxorparts /
+Cleverio — learn from a remote"**, press the remote's ON button, then its OFF
+button. Both codes are stored and replayed verbatim, so no pair number has to be
+guessed. A one-button remote can be added with ON only; a missing OFF button can
+be added to an existing switch under **Add to**.
+
+**Or pick a pair number:** two device types each list on/off pairs behind one
+slider:
 
 * **"Luxorparts — Recorded + confirmed pairs, one slider (beta, Duo + Net v1)"** —
   pairs 1–19 are the recorded receivers in LPD order, 20–24 the five generated pairs
@@ -531,17 +538,20 @@ offered as a new one when it is arctech. The integration's own receiver entity
 is never used as an input. Sensor readings still need a TellStick. See User
 Guide section 21.
 
-The receivers must come from another integration (an ESPHome CC1101, a
-Broadlink RM4, or anything that registers a `radio_frequency` receiver). An
-RTL-SDR dongle cannot be used: Home Assistant has no receiver entity for it,
-and rtl_433 — the RTL-433 sensor setup described above — publishes decoded
-sensor values over MQTT, not raw timings for this path. Without such a
-provider the **Receivers** field is not shown and the entry sends only.
+The receivers must come from another integration that publishes a
+`radio_frequency` receiver (an ESPHome CC1101 with a receiver entity, an SDR
+integration that forwards raw timings, or anything that registers one). A bare
+RTL-SDR with rtl_433 is not one: rtl_433 publishes decoded sensor values over
+MQTT (the RTL-433 sensor setup described above), not raw timings for this path.
+Broadlink publishes a transmitter only. Receiving needs Home Assistant 2026.11
+or later. Without such a provider the **Receivers** field is not shown and the
+entry sends only.
 
 ## Using the TellStick as an RF receiver (experimental)
 
-> **Status: experimental.** Nothing in this project uses it yet, and no
-> consumer integration has been tried with it.
+> **Status: experimental.** This project's own receive path (the Luxorparts
+> learn flow) subscribes through it, so a subscriber has been exercised on real
+> hardware. No third-party consumer integration has been tried with it.
 
 The same Radio frequency building block has a receiver half. Every TellStick
 entry now appears there as an **RF receiver (experimental)** entity, so another
@@ -553,7 +563,7 @@ method). The receiver re-encodes that event with this project's own encoder and
 publishes those timings, so they describe the code rather than the air, and a
 protocol without an encoder is not published at all. Net v2 / ZNet appear as
 receivers even though they cannot send raw frames. Requires Home Assistant
-2026.5 or later. See User Guide section 20.
+2026.11 or later. See User Guide section 20.
 
 ---
 

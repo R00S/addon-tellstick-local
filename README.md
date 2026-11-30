@@ -22,9 +22,10 @@ Telldus software, or any cloud service.
 > but have not been verified on a v1 yet. Expect rough edges — feedback and bug reports are
 > very welcome.
 
-> **🟡 Luxorparts / Cleverio 50969, 50970, 50972 — Beta on Duo** – On/off works on
-> TellStick Duo via raw RF pulse encoding with pre-captured Telldus Live codes (LPD 1–24)
-> plus 304 generated channel codes. See [details below](#known-limitations).
+> **✅ Luxorparts / Cleverio 50969, 50970, 50972 — Beta on Duo** – Learn the physical
+> remote's ON and OFF buttons, or add a socket from the recorded / generated pair lists.
+> Both directions of a learned remote are verified on a TellStick Duo at a receiver.
+> See [details below](#known-limitations).
 >
 > **Net v1: untested. Net v2 / ZNet: not supported.** An original TellStick Net (v1) sends
 > the same pulse trains from v3.4.0.0, but that has not been tested on hardware. ZNet /
@@ -41,8 +42,9 @@ Telldus software, or any cloud service.
 
 Local-only TellStick Duo and TellStick Net/ZNet support for Home Assistant – no cloud, no YAML, full GUI.
 
-**v3.4 highlights:** every Duo protocol sends on TellStick Net v1 · ZNet support with its
-firmware limits · Luxorparts code pool · slider-based add flow with a duplicate-code warning
+**v4.0 highlights:** learn a Luxorparts remote button by button · every Duo protocol sends
+on TellStick Net v1 · Home Assistant **Radio frequency** (send and receive) · RTL-433
+sensors · Generic RF record and replay
 
 📊 **Project presentation:** [English][presentation-en] · [Svenska][presentation-sv]
 
@@ -434,12 +436,12 @@ each protocol supports.
 > with picky receivers.
 
 > **🟡 Luxorparts / Cleverio 50969, 50970, 50972 (beta + experimental, Duo / Net v1):**
-> On/off works on TellStick Duo via raw RF pulse encoding, verified at a receiver. An
+> On/off works on TellStick Duo and is verified at a receiver in both directions. The
+> recommended way to add one is to learn the physical remote: Add by brand → "Luxorparts /
+> Cleverio — learn from a remote" → press ON, then press OFF. The socket can also be added
+> from the recorded pair list or the untested generated list (one slider each). An
 > original TellStick Net (v1) sends the same pulse trains from v3.4.0.0, but that path is
-> untested. Add by brand → "Luxorparts — Recorded + confirmed pairs, one slider (beta,
-> Duo + Net v1)" → pick a pair number on the slider. The untested pairs are the separate
-> "Luxorparts — Generated pairs, untested, one slider (experimental, Duo + Net v1)" type.
-> Put the receiver in learn mode, then press Learn in HA. Not available on ZNet / Net v2.
+> untested. Not available on ZNet / Net v2.
 > See [Known limitations](#known-limitations) for details.
 
 ### TX only (can be controlled but not auto-discovered)
@@ -505,8 +507,8 @@ and publishes those timings.
 - So the timings describe the code, not the air: two remotes with the same code
 produce identical timings, and a protocol this project cannot encode is not
 published at all.
-- **Experimental:** built without a consumer integration and without watching a
-subscriber on hardware. Nothing in this project uses it yet.
+- **Experimental:** exercised by this project's own receiver subscription (the
+Luxorparts learn flow), but no third-party consumer has been tried with it.
 
 **[→ User Guide §20](docs/USER_GUIDE.md#20-tellstick-as-an-rf-receiver-experimental)**
 
@@ -528,24 +530,31 @@ devices of that entry, and an arctech code that matches no device is offered as
 a new one. This project's own receiver entity is never used as an input, so a
 send cannot echo back as an event.
 
-A receiver has to come from another integration: an ESPHome CC1101, a
-Broadlink RM4, or anything else that registers a `radio_frequency` receiver.
-**An RTL-SDR dongle cannot be one** — nothing in Home Assistant exposes it as a
-receiver, and rtl_433 (the sensor path in the app docs) publishes decoded
-values over MQTT rather than timings. With no receiver provider installed the
-field does not appear and the entry stays send-only.
+A receiver has to come from another integration: an ESPHome CC1101, an SDR
+integration that publishes raw timings, or anything else that registers a
+`radio_frequency` receiver. **A bare RTL-SDR with rtl_433 is not one** — rtl_433
+decodes with its own protocol table and publishes values over MQTT (the RTL-433
+sensor path in the app docs), not timings. Receiver support needs Home Assistant
+2026.11 or later. With no receiver provider installed the field does not appear
+and the entry stays send-only.
 
 **[→ User Guide §21](docs/USER_GUIDE.md#21-hearing-through-an-rf-receiver-no-tellstick)**
 
 ---
 
-## RTL-433 / Generic RF (not in this release)
+## RTL-433 sensors and Generic RF replay
 
-**RTL-433 sensor auto-discovery** and **Generic RF record/replay** are not enabled in
-this release — the related GUI entry points are switched off.
+Both are available, behind optional settings:
 
-- Nothing else depends on them: Duo, Net v1 and Net v2 / ZNet work as described above.
-- The code and the design notes stay in the repository for a future release.
+- **RTL-433 sensors (MQTT).** With the rtl_433 add-on publishing to MQTT, the
+  integration can import its sensor values as Home Assistant sensors — **Configure →
+  Settings → RTL-433 sensors**. Off by default.
+- **Generic RF record and replay.** For a remote no protocol can decode, the
+  add-device flow can record its raw pulses (Duo) and replay them: on/off, a dim
+  sequence, or up/down/stop for a cover. Stored per device.
+
+Neither replaces the protocol paths: Duo, Net v1 and Net v2 / ZNet work as described
+above.
 
 ---
 
@@ -751,14 +760,27 @@ the same pulses a Duo sends, so the full Duo protocol list is available on it.
 ### Luxorparts / Cleverio 50969, 50970, 50972 — Beta (Duo verified, Net v1 untested)
 
 These Luxorparts / Cleverio 1000W remote-controlled sockets work on
-**TellStick Duo** via raw RF pulse encoding with pre-captured Telldus Live codes
-(LPD 1–24) plus the generated channels of those receivers, verified at a receiver.
+**TellStick Duo** either by learning your own remote (recommended) or via raw RF
+pulse encoding with pre-captured Telldus Live codes (LPD 1–24) plus the generated
+channels of those receivers, verified at a receiver.
 
 **TellStick Net (v1):** sends the same bytes from v3.4.0.0, but that path has not been
 tested on hardware. **ZNet / Net v2:** not supported — their firmware discards raw pulse
 packets.
 
-**How to add a Luxorparts device (Duo):**
+**How to learn a Luxorparts remote (Duo, recommended):**
+
+1. Go to **Configure → Add device → Add by brand** (or **Add by protocol**)
+2. Select **"Luxorparts / Cleverio — learn from a remote"**
+3. Name the device, press the remote's **ON** button and submit
+4. Press the remote's **OFF** button and submit again — or tick **"This remote
+   has no OFF button"**
+5. Both codes are stored and replayed verbatim; the switch now works both ways
+
+To add the missing OFF button to a switch you already have, pick it under **Add to**
+in step 3 instead of creating a new device.
+
+**How to add a pair-number device (Duo, fallback):**
 
 1. Go to **Configure → Add device → Add by brand**
 2. Select **"Luxorparts — Recorded + confirmed pairs, one slider (beta, Duo + Net v1)"**

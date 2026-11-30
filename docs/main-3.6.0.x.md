@@ -579,3 +579,12 @@ machine, so the learned switch existed in the entity registry
 setup and for devices arriving through `SIGNAL_NEW_DEVICE`, and re-enables an
 entity an earlier build left disabled.  This mirrors what
 `radio_frequency._register_enabled()` already does for the transmitter.
+
+## 3.6.0.20 → 4.0.0.0 — promoted to a stable release
+
+The 3.6.0.x line was never published: `tellsticklive/config.yaml` stayed at
+3.4.2.3 because none of these versions had a Docker image, so the stable
+channel kept offering 3.4.2.3 (issue #132). The maintainer promoted the tested
+line to `4.0.0.0` and published images for it; see
+[`main-4.0.0.x.md`](main-4.0.0.x.md) for the release summary, the on-air
+evidence and the known gaps left in the Radio frequency support.
