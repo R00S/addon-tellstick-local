@@ -201,3 +201,33 @@ at info when the subscription succeeds.
 
 No behaviour changed: a receiver that cannot be subscribed is still retried
 whenever its state changes, so a provider that loads later still gets picked up.
+
+## 3.6.0.5 — a receiver that loads late no longer leaves a hub deaf
+
+**Branch:** `main` · **Date:** 2026-11-30
+**Type:** fix
+
+Measured on the box with 3.6.0.4: the hub's subscribe raised
+`HomeAssistantError: Radio Frequency receiver entity ... not found`
+(`radio_frequency/helpers.py` line 122, `component.get_entity()` returned
+None) because the receiver's own entry loads after the hub's. The listener
+caught it, logged the new warning, and relied on `async_track_state_change_event`
+to retry — but the retry only ran when the state changed *and* the entity was
+not already in `_unsubs`, so it never fired, and the hub stayed deaf.
+
+### Fix
+
+- Retry every 10 s (`async_track_time_interval`) until every configured
+  receiver is subscribed, then stop the timer.
+- On every receiver state change, drop the old handle and subscribe again:
+  Home Assistant replaces the entity object when a provider reloads, and a
+  handle on the replaced object hears nothing.
+- Counters visible in the entry diagnostics: `configured`, `subscribed`,
+  `subscribe_errors`, `signals_heard`, `codes_decoded`, `last_event`.
+
+### Verified
+
+- The warning and traceback now appear in `system_log` (that is how the cause
+  above was found), instead of the old debug-only message.
+- Retry/resubscribe behaviour and the diagnostics payload have not yet been
+  exercised on the box at the time of writing; that is the next check.

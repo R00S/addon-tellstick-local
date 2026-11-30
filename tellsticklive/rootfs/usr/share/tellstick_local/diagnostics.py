@@ -26,6 +26,7 @@ from .const import (
     CONF_IGNORED_UIDS,
     DOMAIN,
     ENTRY_DEVICE_ID_MAP,
+    ENTRY_RECEIVER_LISTENER,
     SENSOR_TYPE_NAMES,
 )
 
@@ -79,7 +80,7 @@ async def async_get_config_entry_diagnostics(
                 }
             )
 
-    return {
+    result: dict[str, Any] = {
         "connection": {
             "host": entry.data.get(CONF_HOST, ""),
             "command_port": entry.data.get(CONF_COMMAND_PORT, ""),
@@ -89,3 +90,15 @@ async def async_get_config_entry_diagnostics(
         "devices": controllable,
         "ignored_count": len(ignored),
     }
+
+    listener = entry_data.get(ENTRY_RECEIVER_LISTENER)
+    if listener is not None:
+        result["rf_receivers"] = {
+            "configured": list(listener.receivers),
+            "subscribed": sorted(listener._unsubs),
+            "subscribe_errors": listener.subscribe_errors,
+            "signals_heard": listener.heard,
+            "codes_decoded": listener.decoded,
+            "last_event": listener.last_event,
+        }
+    return result

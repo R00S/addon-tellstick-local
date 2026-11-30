@@ -138,6 +138,7 @@ ENTRY_TELLSTICK_CONTROLLER = "controller"
 ENTRY_DEVICE_ID_MAP = "device_id_map"
 # Runtime list of mirror controllers (populated by mirror entries at setup)
 ENTRY_MIRRORS = "_mirrors"
+ENTRY_RECEIVER_LISTENER = "receiver_listener"
 
 # Signal for new device discovery
 SIGNAL_NEW_DEVICE = DOMAIN + "_new_device_{}"

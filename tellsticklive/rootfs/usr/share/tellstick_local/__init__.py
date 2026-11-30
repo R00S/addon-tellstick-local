@@ -65,6 +65,7 @@ from .const import (
     DOMAIN,
     ENTRY_DEVICE_ID_MAP,
     ENTRY_MIRRORS,
+    ENTRY_RECEIVER_LISTENER,
     ENTRY_TELLSTICK_CONTROLLER,
     INTEGRATION_VERSION,
     ISSUE_DEV_CHANNEL,
@@ -574,6 +575,9 @@ async def _start_receiver_listener(
     )
     await receiver_listener.async_start()
     entry.async_on_unload(receiver_listener.async_stop)
+    hass.data.setdefault(DOMAIN, {}).setdefault(entry.entry_id, {})[
+        ENTRY_RECEIVER_LISTENER
+    ] = receiver_listener
 
 
 async def _register_mirror_devices(

@@ -27,7 +27,12 @@ from homeassistant.components import radio_frequency
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_state_change_event
+from datetime import timedelta
+
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_interval,
+)
 
 try:  # Home Assistant 2026.5+ ships rf-protocols and the radio_frequency domain
     from rf_protocols import ModulationType
@@ -377,20 +382,37 @@ class RfReceiverListener:
         self.emit = emit
         self._unsubs: dict[str, Callable[[], None]] = {}
         self._state_unsub: Callable[[], None] | None = None
+        self._retry_unsub: Callable[[], None] | None = None
         self._last: dict[str, float] = {}
+        # Visible in the entry's diagnostics, so a hub that hears nothing can
+        # be told apart from one that is not subscribed at all.
+        self.subscribe_errors = 0
+        self.heard = 0
+        self.decoded = 0
+        self.last_event: dict[str, Any] | None = None
 
     # -- lifecycle -----------------------------------------------------
     async def async_start(self) -> None:
-        """Subscribe to every configured receiver that is available now."""
+        """Subscribe to every configured receiver that is available now.
+
+        A receiver that is set up after this hub (a provider entry that loads
+        later) is not in the radio frequency component yet, so subscribing now
+        fails.  Keep retrying until it lands: a hub that looks configured but
+        hears nothing is worse than a slower start.
+        """
         for entity_id in list(self.receivers):
             self._subscribe(entity_id)
         if self.receivers:
             self._state_unsub = async_track_state_change_event(
                 self.hass, list(self.receivers), self._async_receiver_state
             )
+            self._schedule_retry()
 
     async def async_stop(self) -> None:
         """Release every subscription."""
+        if self._retry_unsub is not None:
+            self._retry_unsub()
+            self._retry_unsub = None
         if self._state_unsub is not None:
             self._state_unsub()
             self._state_unsub = None
@@ -404,13 +426,43 @@ class RfReceiverListener:
     # -- subscriptions -------------------------------------------------
     @callback
     def _async_receiver_state(self, event: Any) -> None:
-        """Retry a receiver that has appeared or come back."""
+        """Take a fresh subscription when a receiver reports a signal.
+
+        Home Assistant replaces the entity object when a provider reloads, and
+        a handle on the old object hears nothing, so every signal is also a
+        chance to move onto the current entity.  It costs one set insert.
+        """
         entity_id = (event.data or {}).get("entity_id")
-        if not entity_id or entity_id in self._unsubs:
+        if not entity_id or entity_id not in self.receivers:
             return
         if self.hass.states.get(entity_id) is None:
             return
+        unsub = self._unsubs.pop(entity_id, None)
+        if unsub is not None:
+            try:
+                unsub()
+            except Exception:  # noqa: BLE001 - the old provider may be gone
+                pass
         self._subscribe(entity_id)
+
+    @callback
+    def _schedule_retry(self) -> None:
+        """Retry the receivers that are not subscribed yet, every 10 seconds."""
+        if self._retry_unsub is not None:
+            return
+        self._retry_unsub = async_track_time_interval(
+            self.hass, self._async_retry_subscriptions, timedelta(seconds=10)
+        )
+
+    @callback
+    def _async_retry_subscriptions(self, _now: Any) -> None:
+        """Subscribe to whatever was missing last time, then stop retrying."""
+        for entity_id in list(self.receivers):
+            if entity_id not in self._unsubs:
+                self._subscribe(entity_id)
+        if len(self._unsubs) >= len(self.receivers) and self._retry_unsub is not None:
+            self._retry_unsub()
+            self._retry_unsub = None
 
     @callback
     def _subscribe(self, entity_id: str) -> None:
@@ -424,9 +476,10 @@ class RfReceiverListener:
         except Exception:  # noqa: BLE001 - the platform may not be loaded yet
             # A silent failure here means a hub that looks configured but
             # hears nothing, so say so where the user can see it.
+            self.subscribe_errors += 1
             _LOGGER.warning(
-                "Could not subscribe to RF receiver %s; codes heard on it will "
-                "not reach this hub",
+                "Could not subscribe to RF receiver %s; retrying. Codes heard "
+                "on it will not reach this hub until it is subscribed",
                 entity_id,
                 exc_info=True,
             )
@@ -447,6 +500,7 @@ class RfReceiverListener:
     @callback
     def _on_signal(self, entity_id: str, signal: Any) -> None:
         """Turn one received signal into zero or more decoded events."""
+        self.heard += 1
         timings = list(getattr(signal, "timings", None) or [])
         if len(timings) < 8:
             return
@@ -465,6 +519,8 @@ class RfReceiverListener:
             if now - self._last.get(raw, 0.0) < self.DEDUPE_SECONDS:
                 continue
             self._last[raw] = now
+            self.decoded += 1
+            self.last_event = {"receiver": entity_id, "raw": raw}
             _LOGGER.info("Heard on RF receiver %s: %s", entity_id, raw)
             self.hass.add_job(self.emit, RawDeviceEvent(raw=raw, controller_id=0))
         if len(self._last) > 128:
