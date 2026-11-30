@@ -1,6 +1,13 @@
 # Home Assistant: TellStick Local
 Home Assistant support for TellSticks (Duo, Net, ZNet) with no need for Telldus Live, any
-Telldus software, or any cloud service.
+Telldus software, or any cloud service — and a two-way 433 MHz protocol engine: use any
+Home Assistant radio-frequency device instead of a TellStick, and offer a TellStick as a
+radio to integrations that bring their own protocols.
+
+> **A TellStick is optional.** This project's device catalogue and protocols also work
+> through ESPHome CC1101, Broadlink RM4 Pro and SDR receivers, and a TellStick works as a
+> radio for other integrations. Details in the Radio frequency banner below and in
+> [RF adapters](#rf-adapters-for-other-integrations).
 
 > **✅ TellStick Duo — Stable**
 > Stable and production ready.
@@ -22,9 +29,29 @@ Telldus software, or any cloud service.
 > but have not been verified on a v1 yet. Expect rough edges — feedback and bug reports are
 > very welcome.
 
+> **🟡 Home Assistant Radio frequency — send beta / receive experimental**
+> Home Assistant 2026.5+ can send RF through any radio it knows, and 2026.11+ can receive
+> too. This project plugs into both halves, in both directions:
+>
+> - **Use a radio you already own.** Any 433.92 MHz OOK sender Home Assistant lists —
+>   ESPHome CC1101, Broadlink RM4 Pro, a third-party proxy — sends every device in this
+>   catalogue. Any receiver that publishes raw timings — ESPHome CC1101, or an SDR
+>   receiver such as an RTL-SDR app — feeds codes back in, so press-to-discover, sensors
+>   and the Luxorparts learn flow all work with **no TellStick at all**.
+> - **Lend your TellStick.** Every entry publishes an RF transmitter *and* receiver, so an
+>   integration with its own protocols (Novy Cooker Hood, Honeywell String Lights,
+>   third-party RF remotes) can send through your Duo or Net and subscribe to what it
+>   hears. That is how third-party protocols reach TellStick hardware, and how TellStick
+>   hardware reaches integrations that do not know it exists.
+>
+> Receiver entities need **HA 2026.11+**; the transmitter half needs 2026.5+.
+> See [RF adapters](#rf-adapters-for-other-integrations) and
+> [User Guide §18–§21](docs/USER_GUIDE.md#18-tellstick-as-an-rf-transmitter-for-other-integrations).
+
 > **✅ Luxorparts / Cleverio 50969, 50970, 50972 — Beta on Duo** – Learn the physical
 > remote's ON and OFF buttons, or add a socket from the recorded / generated pair lists.
-> Both directions of a learned remote are verified on a TellStick Duo at a receiver.
+> Both directions of a learned remote are verified on a TellStick Duo at a receiver,
+> including through an SDR receiver instead of the TellStick's own radio.
 > See [details below](#known-limitations).
 >
 > **Net v1: untested. Net v2 / ZNet: not supported.** An original TellStick Net (v1) sends
@@ -40,7 +67,9 @@ Telldus software, or any cloud service.
 ![Project Maintenance][maintenance-shield]
 [![GitHub Activity][commits-shield]][commits]
 
-Local-only TellStick Duo and TellStick Net/ZNet support for Home Assistant – no cloud, no YAML, full GUI. Also a 433 MHz protocol engine for any Home Assistant Radio frequency device, and a radio for integrations that bring their own protocols.
+Local-only TellStick support for Home Assistant – no cloud, no YAML, full GUI. Works with
+other Home Assistant radio-frequency hardware in both directions, and publishes your
+TellStick as a radio for integrations that bring their own protocols.
 
 **v4.0 highlights:** learn a Luxorparts remote button by button · every Duo protocol sends
 on TellStick Net v1 · Home Assistant **Radio frequency** (send and receive) · RTL-433
