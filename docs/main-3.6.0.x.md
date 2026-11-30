@@ -231,3 +231,38 @@ not already in `_unsubs`, so it never fired, and the hub stayed deaf.
   above was found), instead of the old debug-only message.
 - Retry/resubscribe behaviour and the diagnostics payload have not yet been
   exercised on the box at the time of writing; that is the next check.
+
+## 3.6.0.7 — received codes were dispatched off the event loop
+
+**Branch:** `main` · **Date:** 2026-11-30
+**Type:** fix
+
+With 3.6.0.5 the subscription retry worked (6 successful subscribes, one
+warning for the very first attempt) and the SDR's own decoded frames arrived
+(`599 pulses, freq=433920000, mod=OOK, band=True`), yet no device appeared and
+no `tellstick_local_event` was fired.
+
+Cause: `RfReceiverListener._on_signal` handed the decode result to the entry
+with `hass.add_job(self.emit, event)`. `add_job` runs a plain (non-coroutine)
+function in an executor thread, so `_handle_raw_event` ran off the loop and
+died at its first `async_dispatcher_send`:
+
+    RuntimeError: Detected that custom integration 'tellstick_local' calls
+    async_dispatcher_send from a thread other than the event loop
+
+Home Assistant only reports that as `Error doing job: Future exception was
+never retrieved`, which is why the receive path looked silent. The same frames
+decode correctly offline (`arctech/selflearning-switch house 30123030 unit 1`
+and `unit 2`), so the decoder was never the problem.
+
+### Fix
+
+- Dispatch decoded codes with `hass.loop.call_soon(...)` so the handler runs on
+  the event loop, like every other backend's receive path.
+- The retry/resubscribe logic and the diagnostics counters from 3.6.0.5 stay.
+
+### Verified
+
+- Pending: press the arctech switches with 3.6.0.7 installed and confirm a
+  `tellstick_local_event` labelled `selflearning-switch` and an automatically
+  added device in the receiver-only hub.

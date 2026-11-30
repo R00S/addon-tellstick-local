@@ -485,7 +485,7 @@ class RfReceiverListener:
             )
             return
         self._unsubs[entity_id] = unsub
-        _LOGGER.warning("DIAG subscribed to RF receiver %s", entity_id)
+        _LOGGER.info("Listening on RF receiver %s", entity_id)
 
     def _handler(self, entity_id: str) -> Callable[[Any], None]:
         """Return the per-receiver signal callback."""
@@ -502,22 +502,12 @@ class RfReceiverListener:
         """Turn one received signal into zero or more decoded events."""
         self.heard += 1
         timings = list(getattr(signal, "timings", None) or [])
-        if self.heard <= 3:
-            _LOGGER.warning(
-                "DIAG signal %d on %s: %d pulses, freq=%s, mod=%s, band=%s",
-                self.heard, entity_id, len(timings),
-                getattr(signal, "frequency", None),
-                getattr(signal, "modulation", None),
-                _on_our_band(signal),
-            )
         if len(timings) < 8:
             return
         if not _on_our_band(signal):
             return
 
         events = self._decode(timings)
-        if self.heard <= 3:
-            _LOGGER.warning("DIAG decoded %s -> %s", self.heard, events)
         if not events:
             _LOGGER.debug(
                 "RF receiver %s heard a code this integration cannot decode", entity_id
@@ -532,7 +522,11 @@ class RfReceiverListener:
             self.decoded += 1
             self.last_event = {"receiver": entity_id, "raw": raw}
             _LOGGER.info("Heard on RF receiver %s: %s", entity_id, raw)
-            self.hass.add_job(self.emit, RawDeviceEvent(raw=raw, controller_id=0))
+            # call_soon, not add_job: add_job runs a plain function in an
+            # executor thread, and the handler dispatches to entities.
+            self.hass.loop.call_soon(
+                self.emit, RawDeviceEvent(raw=raw, controller_id=0)
+            )
         if len(self._last) > 128:
             cutoff = now - self.DEDUPE_SECONDS
             self._last = {k: v for k, v in self._last.items() if v >= cutoff}
