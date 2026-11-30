@@ -8,6 +8,19 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 3.6.0.19
+
+### Fixed
+
+- **A newly learned switch is not disabled any more.** Learning the second
+  button reloaded the entry, which made Home Assistant disable the entities it
+  had just created. The switch now takes the second code directly.
+
+### After updating
+
+Restart Home Assistant. If a learned Luxorparts switch shows as disabled, enable
+it in its device page (or remove it and learn the remote again).
+
 ## 3.6.0.18
 
 ### Fixed

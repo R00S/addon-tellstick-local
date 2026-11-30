@@ -88,6 +88,7 @@ from .const import (
     PROTOCOL_RAW_LABELS,
     PROTOCOL_RAW_MAP,
     SENSOR_TYPE_NAMES,
+    SIGNAL_LX_CODES_UPDATED,
     SIGNAL_NEW_DEVICE,
     WIDGET_PARAMS,
     build_device_uid,
@@ -2877,7 +2878,13 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                 ),
             )
         else:
-            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            # The switch already exists, so hand it the new pair.  Reloading
+            # here would mark its entities "disabled by integration".
+            async_dispatcher_send(
+                self.hass,
+                SIGNAL_LX_CODES_UPDATED,
+                {"uid": uid, "codes": codes, "name": pair.get("name", uid)},
+            )
         return uid, is_new
 
     async def async_step_luxorparts_capture(

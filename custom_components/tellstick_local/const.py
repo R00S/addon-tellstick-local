@@ -1,5 +1,6 @@
 """Constants for TellStick Local integration."""
 from __future__ import annotations
+from typing import Any
 
 import base64
 import json as _json
@@ -1975,6 +1976,12 @@ def decode_triq_url(url: str) -> list[int] | None:
 # Luxorparts device has no house/unit to type in, it is learned from its own
 # remote, so it belongs in those lists rather than in a menu of its own.
 LX_LEARN_LABEL = "Luxorparts / Cleverio — learn from a remote"
+
+# A learned Luxorparts device gains its second button after its switch entity
+# already exists.  Reloading the entry for that marks the new entities
+# "disabled by integration" on HA 2026.3+, so the code pair is handed to the
+# entity over the dispatcher instead.
+SIGNAL_LX_CODES_UPDATED = f"{DOMAIN}_luxorparts_codes_updated"
 
 CONF_LX_LEARNED = "luxorparts_learned"
 

@@ -553,3 +553,14 @@ a code nothing owned. Eligibility and the target list now only consider pairs
 whose UID is still in `CONF_DEVICES`, and diagnostics gained
 `luxorparts_learned` (`name`, `on`, `off`, `device_present`) so a mis-learned
 code is visible instead of guessed at.
+
+## 3.6.0.19 — no reload while the entity is young
+
+`_async_store_luxorparts()` called `async_schedule_reload()` when a pair gained
+its second button. On HA 2026.3+ an entry that reloads while its platforms are
+creating entities leaves the new ones `disabled_by: integration` — the created
+test switch showed up in the registry as `switch.lx_pair_v18` with
+`disabled_by: "integration"` and never entered the state machine. The codes are
+now dispatched as `SIGNAL_LX_CODES_UPDATED` (`{uid, codes, name}`) and
+`TellStickSwitch._handle_lx_codes` replaces `self._lx_codes` in place, which is
+all the send path needs.

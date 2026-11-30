@@ -29,6 +29,7 @@ from .const import (
     GENERIC_RF_TYPE_SWITCH,
     PROTOCOL_GENERIC_RF,
     SIGNAL_EVENT,
+    SIGNAL_LX_CODES_UPDATED,
     SIGNAL_NEW_DEVICE,
     TELLSTICK_TURNON,
     generic_rf_build_raw_command,
@@ -272,6 +273,22 @@ class TellStickSwitch(TellStickEntity, SwitchEntity):
                 SIGNAL_EVENT.format(self._entry_id),
                 self._handle_event,
             )
+        )
+        if self._protocol == "luxorparts":
+            self.async_on_remove(
+                async_dispatcher_connect(
+                    self.hass, SIGNAL_LX_CODES_UPDATED, self._handle_lx_codes
+                )
+            )
+
+    @callback
+    def _handle_lx_codes(self, payload: dict[str, Any]) -> None:
+        """Take on a newly learned button without rebuilding the entry."""
+        if payload.get("uid") != self._device_uid:
+            return
+        self._lx_codes = dict(payload.get("codes") or {})
+        _LOGGER.info(
+            "LX codes: %s now has %s", self._device_uid, sorted(self._lx_codes)
         )
 
     @callback
