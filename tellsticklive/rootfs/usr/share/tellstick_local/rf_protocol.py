@@ -5,6 +5,12 @@ These devices exist for protocols that have **no** Home Assistant
 :mod:`custom_components.tellstick_local.rf_protocols_devices` for the list and
 why).  They can only be created on an ``rf`` backend, because their sync
 spaces are far longer than a TellStick raw frame can carry.
+
+The entities are created by the **switch** platform (:mod:`switch`), which
+calls :func:`async_setup_rf_protocol_entities` from its own setup.  They cannot
+live in a platform of their own: Home Assistant resolves a config-entry platform
+name as an integration domain, so a module called ``rf_protocol`` never loads
+and fails with ``Integration not found``.
 """
 
 from __future__ import annotations
@@ -32,12 +38,16 @@ from .rf_protocols_devices import (
 _LOGGER = logging.getLogger(__name__)
 
 
-async def async_setup_entry(
+async def async_setup_rf_protocol_entities(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create one switch per stored rf-protocol device."""
+    """Create one switch per stored rf-protocol device.
+
+    Called from the ``switch`` platform, never forwarded to as a platform of
+    its own (see the module docstring).
+    """
     known: set[str] = set()
 
     @callback

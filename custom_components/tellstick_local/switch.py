@@ -38,6 +38,7 @@ from .const import (
     luxorparts_generate_codes,
 )
 from .entity import TellStickEntity
+from .rf_protocol import async_setup_rf_protocol_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -256,6 +257,13 @@ async def async_setup_entry(
     entry.async_on_unload(
         async_dispatcher_connect(hass, new_device_signal, _async_new_device)
     )
+
+    # RF-protocol devices (EV1527, PT2262, Hörmann, Marantec, Pilota Casa) are
+    # switches too, but they cannot be a platform of their own: Home Assistant
+    # resolves a config-entry platform name as an integration domain, so the
+    # old "rf_protocol" platform failed with "Integration not found" and no
+    # such entity was ever created.  They are created here instead.
+    await async_setup_rf_protocol_entities(hass, entry, async_add_entities)
 
 
 class TellStickSwitch(TellStickEntity, SwitchEntity):

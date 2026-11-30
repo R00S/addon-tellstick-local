@@ -132,6 +132,12 @@ SENSOR_TYPE_NAMES: dict[int, str] = {
 # HA platforms
 # ``radio_frequency`` (HA 2026.5+) exposes raw-capable sticks as generic RF
 # transmitters; the platform itself decides whether an entry qualifies.
+#
+# Every name here must be a real Home Assistant entity domain.  HA resolves a
+# config-entry platform name as an integration (``async_prepare_setup_platform``
+# calls ``async_get_integration(hass, platform_name)``), so a private platform
+# name such as "rf_protocol" never loads: it fails with
+# "Setup failed for 'rf_protocol': Integration not found."
 PLATFORMS = [
     "button",
     "cover",
@@ -139,7 +145,6 @@ PLATFORMS = [
     "light",
     "sensor",
     "radio_frequency",
-    "rf_protocol",
 ]
 
 # Entry data keys

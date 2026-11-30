@@ -151,3 +151,50 @@ Everything below was already merged on `main`; this release only names it.
   a timestamped `4.0.0.0.<timestamp>` for all arch and writes the dev
   repository's `tellsticklive/config.yaml` and one-entry changelog, so dev
   users get the same code as a normal update.
+
+## 4.0.0.2 — RF protocol devices could never appear
+
+Patch on the 4.0.0.1 line. Fix only; no new behaviour.
+
+### Cause
+
+`const.PLATFORMS` listed a platform called `rf_protocol`, backed by
+`custom_components/tellstick_local/rf_protocol.py`. Home Assistant does not
+allow a config-entry integration to invent a platform name: every forwarded
+platform is resolved as an integration domain
+(`homeassistant/setup.py::async_prepare_setup_platform` calls
+`loader.async_get_integration(hass, platform_name)`, and
+`ConfigEntries._async_forward_entry_setup` calls `async_setup_component()` with
+the platform name). `rf_protocol` is not an integration, so setup logged
+
+    Setup failed for 'rf_protocol': Integration not found.
+
+and no RF protocol switch was ever created — on every backend, not only `rf`.
+`4.0.0.1` shipped this; the entity code itself was never exercised on HA.
+
+### Fix
+
+- `rf_protocol.py` is no longer a platform. Its `async_setup_entry` became
+  `async_setup_rf_protocol_entities`, called from `switch.py`'s
+  `async_setup_entry` after the ordinary switch devices.
+- `"rf_protocol"` removed from `PLATFORMS`; a comment there now records the
+  rule so a private platform name is not added again.
+- `switch.py`'s own discovery handler ignores `protocol:rf_protocols` events
+  (`_is_switch()` sees a model that is not in `_SWITCH_MODELS`), so the two
+  paths do not create duplicate entities for one stored device.
+
+### Verified
+
+- `rf_protocol.py`, `switch.py` and `const.py` compile, and `PLATFORMS` no
+  longer contains `rf_protocol` (`.venv/bin/python -m py_compile`).
+- Import graph: `switch` → `rf_protocol` → `rf_protocols_devices`, no cycle and
+  no third-party import at module level.
+- `tests/test_rf_protocols_devices.py` — encodes unchanged, still skips without
+  `rf-protocols`.
+
+### Not verified
+
+- No HA 2026 runtime here (`.venv` is HA 2025.1.4 without
+  `homeassistant.components.radio_frequency`), so the entity itself was not
+  created, clicked or state-restored. The load path is fixed by matching HA's
+  documented platform rule, not by an observed entity in a running Core.
