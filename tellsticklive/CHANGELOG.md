@@ -8,7 +8,13 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
-## 3.6.0.5
+## 3.6.0.6
+
+### Fixed
+
+- **Temporary diagnostics for the receiver path.** Logs each subscription and
+  the first signals a hub hears, so a hub that hears nothing can be traced.
+
 
 ### Fixed
 
