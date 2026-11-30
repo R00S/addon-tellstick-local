@@ -47,7 +47,9 @@ radio to integrations that bring their own protocols.
 >   PT2262, Hörmann HSM, Marantec and Pilota Casa devices, encoded by `rf-protocols`, plus
 >   Generic RF devices from a Flipper `.sub` or RAW code. Somfy RTS, KAKU, Novy and
 >   Honeywell are deliberately left to their own integrations, which send through this
->   hub's transmitter.
+>   hub's transmitter — except Somfy RTS, which runs at 433.42 MHz and therefore needs a
+>   CC1101 rather than a TellStick. Setup for all four:
+>   [User Guide §5.7](docs/USER_GUIDE.md#57-somfy-rts-kaku-novy-and-honeywell-string-lights).
 >
 > Receiver entities need **HA 2026.11+**; the transmitter half needs 2026.5+.
 > See [RF adapters](#rf-adapters-for-other-integrations) and
@@ -563,6 +565,27 @@ only a few consumer integrations.
 
 Full details, limits and the splitting caveat:
 **[→ User Guide §18](docs/USER_GUIDE.md#18-tellstick-as-an-rf-transmitter-for-other-integrations)**
+
+### Devices whose protocol Home Assistant already owns
+
+Four device families are deliberately **not** device types here. Home Assistant
+(or, for Somfy, HACS) already implements the protocol, and this project supplies
+the radio — you install that integration and point it at your TellStick:
+
+| Your device | What to install | What you enter |
+| --- | --- | --- |
+| **KAKU** / KlikAanKlikUit outlets, dimmers, bells | nothing — use this project's *KlikAanKlikUit* entries, **or** the built-in **KlikAanKlikUit** (2026.7+) | house + unit, or Device ID + Channel + Group |
+| **Novy Cooker Hood** | built-in **Novy Cooker Hood** (2026.5+) | the hood's pairing code (1–10) |
+| **Honeywell String Lights** | built-in **Honeywell String Lights** (2026.5+) | nothing else — codes are built in |
+| **Somfy RTS** blinds and shutters | **Somfy RTS** from HACS (`MrAdam/somfy-rts`) | a 433.42 MHz ESP32 + CC1101, plus the remote's address and rolling code |
+
+A **Duo** or an original **Net (v1)** is what appears in those transmitter lists;
+Net v2 / ZNet and mirror entries never do (§18). Somfy RTS is the exception that
+no TellStick can serve: it runs at 433.42 MHz, outside the crystal, so it needs a
+CC1101 transmitter of its own.
+
+Step-by-step setup, pairing and the limits of each:
+**[→ User Guide §5.7](docs/USER_GUIDE.md#57-somfy-rts-kaku-novy-and-honeywell-string-lights)**
 
 ### Receiving — experimental
 

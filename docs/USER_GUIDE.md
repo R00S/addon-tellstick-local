@@ -22,6 +22,7 @@
    - 5.4 [Pairing, factory reset and end positions](#54-pairing-factory-reset-and-end-positions-the-motors-own-buttons)
    - 5.5 [Import a Flipper .sub / RAW code](#55-import-a-flipper-sub--raw-code)
    - 5.6 [RF protocol devices (EV1527, PT2262, Hörmann, Marantec, Pilota Casa)](#56-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa)
+   - 5.7 [Somfy RTS, KAKU, Novy and Honeywell String Lights](#57-somfy-rts-kaku-novy-and-honeywell-string-lights)
 6. [Editing a device](#6-editing-a-device)
 7. [Grouping devices](#7-grouping-devices)
    - 7.1 [Grouping multi-probe sensors](#71-grouping-multi-probe-sensors)
@@ -448,10 +449,127 @@ ESPHome CC1101 or Broadlink RM4 Pro the timings are sent unchanged.
 
 **What is deliberately absent.** Somfy RTS, KAKU/KlikAanKlikUit, Novy Cooker
 Hood and Honeywell String Lights are *not* implemented here: each already has
-its own Home Assistant integration, and the right way to use it with this
-project is to point that integration at this hub's **Radio frequency
-transmitter** (§18). Porting them would only duplicate what Home Assistant
-already does better.
+its own Home Assistant integration, and that integration is what you should
+install. Three of them send through this hub's **Radio frequency transmitter**
+(§18); Somfy RTS needs a radio that can tune to 433.42 MHz, which a TellStick
+cannot. Step-by-step setup for all four is in §5.7.
+
+### 5.7 Somfy RTS, KAKU, Novy and Honeywell String Lights
+
+These four devices are **not** added inside this integration. Each one already
+has a Home Assistant integration that implements its protocol properly, and a
+second copy here would be a worse duplicate. What this project adds is the
+radio underneath: every TellStick entry publishes a **Radio frequency
+transmitter** entity, and the integration that owns your device sends through
+it (§18).
+
+| Your device | Integration that owns it | Can a TellStick send it? |
+|---|---|---|
+| **KAKU** / KlikAanKlikUit outlets, dimmers, bells | this project's own KlikAanKlikUit entries, **or** Home Assistant's KlikAanKlikUit (2026.7+) | Yes — either route; KAKU is arctech |
+| **Novy Cooker Hood** | Novy Cooker Hood (built into Home Assistant 2026.5+) | Yes, on a Duo or Net v1 |
+| **Honeywell String Lights** | Honeywell String Lights (built into Home Assistant 2026.5+) | Yes, on a Duo or Net v1 |
+| **Somfy RTS** blinds and shutters | Somfy RTS (HACS custom integration) | **No** — 433.42 MHz, outside the TellStick crystal |
+
+Only a **TellStick Duo** or an original **TellStick Net (v1)** appears in those
+transmitter lists. A Net v2 / ZNet never does (its firmware cannot replay raw
+pulse frames), and neither does a mirror entry (§8, §18). This needs Home
+Assistant 2026.5 or later, and the TellStick entry has to be set up first.
+
+#### KAKU / KlikAanKlikUit
+
+KAKU outlets use the same `arctech` coding this project already speaks, so there
+are two equivalent routes. Pick **one** — adding the same socket both ways makes
+Home Assistant transmit it twice and leaves the two states disagreeing.
+
+**Route A — this project's own entries (best if the device is already near your
+TellStick):**
+
+1. **Settings → Devices & Services → TellStick Local → Add device**.
+2. **Add by brand** → *KlikAanKlikUit — Self-learning on/off* (or *dimmer*,
+   *bell*, *code switch*).
+3. Enter the house code and unit, then send the teach signal while the receiver
+   is in learning mode (hold its learn button until the LED flashes).
+
+**Route B — Home Assistant's KlikAanKlikUit integration:**
+
+1. **Settings → Devices & Services → Add Integration → KlikAanKlikUit**.
+2. **Radio frequency transmitter:** pick your TellStick (or an ESPHome CC1101).
+3. **Device ID:** any number from 0 to 67,108,863, unique per device.
+4. **Channel:** 1–16. **Group:** on only if you want to switch every socket
+   paired to that ID at once.
+5. Hold the receiver's learn button for more than 2 seconds, then use the
+   integration's pairing function during setup.
+
+The two routes describe the same signal: **Device ID is the arctech house code
+and Channel is the unit**. A KAKU socket learned as ID 123456 / channel 2 also
+answers this project's `arctech` house `123456` unit `2`, so it can be moved from
+one route to the other without re-teaching the socket.
+
+As with any KAKU setup it is one-way: Home Assistant assumes the state it last
+sent, and dimming depends on the device model.
+
+#### Novy Cooker Hood
+
+1. Note the hood's **pairing code** (1–10). New hoods ship on code 1; if yours
+   was changed, the button combination in the Novy manual reads it back — the
+   remote's green LED flashes once per code.
+2. **Settings → Devices & Services → Add Integration → Novy Cooker Hood**.
+3. **Radio frequency transmitter:** pick your TellStick Duo or Net v1.
+4. **Code:** enter the pairing code. The flow then toggles the light on and off
+   so you can confirm it — **Finish** if the hood reacted, **Retry** with another
+   code if it did not.
+5. You get one `fan` (25 / 50 / 75 / 100 %) and one `light` entity.
+
+Two hoods on the same transmitter need two different codes. The protocol is
+one-way, so the light and fan states are assumed and restored across restarts.
+
+On this project's side there is nothing to add: the hood is not a TellStick
+device. It works because the TellStick is listed as a transmitter. That path was
+verified on our hardware in 3.4.2.1 — the Novy flow listed the TellStick
+uniquely, and `light.turn_on` / `fan.turn_on` each reached telldusd without an
+error — but no Novy hood was available, so **nothing has confirmed that a hood
+actually reacts**.
+
+#### Honeywell String Lights
+
+1. **Settings → Devices & Services → Add Integration → Honeywell String
+   Lights**.
+2. **Radio frequency transmitter:** pick your TellStick Duo or Net v1.
+3. There is nothing else to enter — the codes are built into the integration.
+
+You get one light entity with assumed state. As with Novy, the TellStick is only
+the transmitter; no device is added here, and the send has not been confirmed
+against a real string-light set.
+
+#### Somfy RTS
+
+Somfy RTS is the one of the four a TellStick **cannot** send: it runs at
+**433.42 MHz**, and the TellStick crystal sits at 433.92 MHz, so the transmitter
+advertises 433.79–434.05 MHz and is never offered to a Somfy RTS device
+integration (§18). It also carries a rolling code, which the device integration
+has to own and advance — another reason it cannot live in a replay path.
+
+1. Install **Somfy RTS** from HACS: HACS → ⋮ → **Custom repositories** →
+   `https://github.com/MrAdam/somfy-rts`, category *Integration* → install →
+   restart Home Assistant. (Home Assistant 2026.5+; it is a third-party
+   integration maintained outside this project.)
+2. Provide a 433.42 MHz transmitter: an ESP32 with a CC1101 module configured as
+   an ESPHome `radio_frequency` transmitter, as in the integration's
+   `docs/rf_proxy.yaml`. The ESP32 must also be able to hear the remote for the
+   capture in step 3, so give it a `remote_receiver` with `dump: raw`.
+3. Read the remote's values: press a Somfy button, copy the `Received Raw` lines
+   from the ESPHome log into the integration's `scripts/decode_capture.py`. It
+   prints the **address**, the current **rolling code** and the key byte.
+4. **Settings → Devices & Services → Add Integration → Somfy RTS** → pick the
+   CC1101 transmitter → enter the address (hex) and the starting rolling code.
+5. Pair the motor with the new sender: put it into programming mode (the PROG
+   button on the motor, or the pairing procedure for your model) and send a
+   command from the cover entity so the motor stores the address. The
+   integration's README has the exact button sequence per motor type.
+
+Do not set up the same blind a second time in another integration with the same
+address: two senders advance two separate rolling counters, and the motor starts
+rejecting whichever one falls behind.
 
 ---
 
