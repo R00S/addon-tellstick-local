@@ -567,8 +567,16 @@ Rules:
 The version is `X.Y.Z.W`, written in
 `custom_components/tellstick_local/manifest.json` (that file is the load gate:
 Home Assistant keeps the old code until this version changes) and mirrored in
-`tellsticklive/config.yaml` and
 `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json`.
+
+**`tellsticklive/config.yaml` is not mirrored.** Its `version:` is what HAOS
+offers to users, so it must always name a release whose Docker image exists
+for every arch listed there. `deploy.yaml`'s `post-build` job writes it once a
+stable build has pushed the images; no commit may advance it. Copying the
+manifest version into it offers every HAOS user a version with no image at all
+("manifest unknown", issue #132): 3.5.0.x and 3.6.0.x were never released, yet
+`config.yaml` was bumped to 3.6.0.9/3.6.0.10 and aarch64 users on 3.4.2.3 were
+offered an image that did not exist.
 
 - **Default for every change — fix, behaviour change or new feature — is
   `W + 1`.** `3.5.0.0` → `3.5.0.1` → `3.5.0.2`. A feature is **not**

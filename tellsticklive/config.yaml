@@ -1,6 +1,11 @@
 ---
 name: TellStick Local
-version: 3.6.0.10
+# The version HAOS offers. It must name a release whose Docker image exists
+# for every arch below. deploy.yaml's post-build job writes it after a
+# successful stable build; nothing else may advance it. Never copy an
+# unreleased integration version here — Supervisor then offers an image
+# that was never built (issue #132).
+version: 3.4.2.3
 slug: tellsticklive
 image: ghcr.io/r00s/tellsticklive/{arch}
 description: TellStick and TellStick Duo local service (no cloud)
