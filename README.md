@@ -40,7 +40,7 @@ Telldus software, or any cloud service.
 ![Project Maintenance][maintenance-shield]
 [![GitHub Activity][commits-shield]][commits]
 
-Local-only TellStick Duo and TellStick Net/ZNet support for Home Assistant – no cloud, no YAML, full GUI.
+Local-only TellStick Duo and TellStick Net/ZNet support for Home Assistant – no cloud, no YAML, full GUI. Also a 433 MHz protocol engine for any Home Assistant Radio frequency device, and a radio for integrations that bring their own protocols.
 
 **v4.0 highlights:** learn a Luxorparts remote button by button · every Duo protocol sends
 on TellStick Net v1 · Home Assistant **Radio frequency** (send and receive) · RTL-433
@@ -66,6 +66,33 @@ This project makes **TellStick Duo** (USB) and **TellStick Net / ZNet** (LAN) de
 work in Home Assistant OS exactly like other 433 MHz receivers (e.g. RFXtrx) — controlled
 entirely through the HA GUI and the Home Assistant companion app, with no cloud, no Telldus
 Live account, and no YAML file editing.
+
+It is also a **433 MHz protocol engine on Home Assistant's Radio frequency platform**, in
+both directions:
+
+- **Bring your own radio.** Any 433.92 MHz OOK transmitter Home Assistant lists — an
+  ESPHome CC1101, a Broadlink RM4 Pro, a third-party proxy — can send this project's
+  devices. Any receiver that publishes raw timings — an ESPHome CC1101, or an SDR
+  receiver such as an RTL-SDR app — feeds codes back in, so press-to-discover, button
+  presses, sensors and the Luxorparts learn flow all work with no TellStick attached.
+- **Lend your TellStick.** Every TellStick entry publishes a `radio_frequency`
+  transmitter and receiver, so another integration can use a Duo or Net as its radio:
+  device integrations that bring **their own** protocols (Novy Cooker Hood, Honeywell
+  String Lights, third-party RF remotes) can send through it, and anything that
+  subscribes to a receiver hears what it hears. That adds protocols to a TellStick this
+  project does not implement, and adds TellStick hardware to integrations that do not
+  know it exists.
+
+So the same device catalogue serves people with no TellStick at all (an ESP32 + CC1101,
+Broadlink hub or SDR receiver), and a TellStick becomes a generic 433 MHz bridge for the
+rest of Home Assistant.
+
+> **Status:** using another integration's radio is **beta** for sending (measured on
+> hardware) and **experimental** for receiving (exercised on air by the Luxorparts
+> learn flow, but not yet by a third-party consumer). Receiver entities need
+> **Home Assistant 2026.11+**, transmitters **2026.5+**.
+> See [RF adapters](#rf-adapters-for-other-integrations) and
+> [User Guide §18–§21](docs/USER_GUIDE.md#18-tellstick-as-an-rf-transmitter-for-other-integrations).
 
 > **Hardware support status:**
 >
@@ -120,7 +147,10 @@ Live account, and no YAML file editing.
 | **Mirror / range extender**  | Use a second TellStick as a mirror to extend RF coverage — all commands are replicated automatically                |
 | **RF transmitter (beta)**    | Other integrations (Novy, Honeywell, third-party) can send their 433 MHz commands through a Duo or Net v1            |
 | **RF receiver (experimental)** | Other integrations can subscribe to the signals a TellStick hears, through the same RF subsystem                   |
-| **RTL-433 / Generic RF**     | Not available in the GUI yet — recording and rtl_433 discovery are paused in this release                            |
+| **Send through any RF radio** | No TellStick? Send every device in the catalogue through an ESPHome CC1101, Broadlink RM4 Pro or other HA sender     |
+| **Hear through any RF radio** | Listen through an SDR or ESPHome receiver: codes update its devices, or are offered as new ones                     |
+| **RTL-433 sensors**          | Optional: import rtl_433 add-on sensor values over MQTT (Configure → Settings)                                      |
+| **Generic RF replay**        | Record an unknown remote's pulses on a Duo and replay them — switch, dim sequence or cover                          |
 | **Debug connection**         | Service action `tellstick_local.debug_connection` logs connection state and last events                             |
 | **Companion app**            | Identical UX in the HA Android/iOS app                                                                              |
 | **No Telldus Live required** | Zero cloud, zero account, zero internet dependency                                                                  |
@@ -129,8 +159,12 @@ Live account, and no YAML file editing.
 
 ## Prerequisites
 
-- **Hardware:** TellStick Duo (USB), TellStick Net, or TellStick ZNet connected or reachable
-- **Software:** Home Assistant OS with **HA Core 2026.5 or later**
+- **Hardware:** TellStick Duo (USB), TellStick Net, or TellStick ZNet connected or
+  reachable — **or** any Home Assistant `radio_frequency` transmitter and/or receiver for
+  433.92 MHz OOK (ESPHome CC1101, Broadlink RM4 Pro, an SDR receiver). A TellStick is not
+  required.
+- **Software:** Home Assistant OS with **HA Core 2026.5 or later** (RF receiver entities
+  need 2026.11 or later)
 
 > **Why 2025.2?** The "Add device" button on the integration card uses the
 > ConfigSubentryFlow API introduced in HA 2025.2. Older HA versions still work
