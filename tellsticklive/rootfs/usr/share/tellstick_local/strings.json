@@ -439,8 +439,8 @@
         },
         "generic_rf": {
           "title": "Generic RF device — record from remote",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
-          "description": "Record a 433 MHz signal from any remote and replay it via the TellStick Duo. This only works on TellStick Duo (not Net/ZNet).\n\nEnter a name for this device.",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
+          "description": "Record a 433 MHz signal from any remote and replay it through this hub's radio. The press is captured from the **rtl_433** add-on (MQTT, then its log) or, on an entry added as *Radio frequency transmitter*, from its **RF receivers** — a TellStick cannot capture it itself. Replay is exact through an RF transmitter; a Duo rounds each duration to 10 µs and cannot send a gap longer than 2550 µs.\n\nEnter a name for this device.",
           "data": {
             "name": "Device name",
             "repeat_count": "Repeat count (how many times to transmit)"
@@ -465,7 +465,7 @@
         },
         "rf_protocol_pick": {
           "title": "RF protocol device",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#57-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa",
           "description": "Choose the protocol for **{name}**. These protocols are encoded here because Home Assistant has no radio frequency integration for them. Somfy RTS, KAKU, Novy and Honeywell String Lights are deliberately not here: install their own integration and point it at this hub's radio frequency transmitter.",
           "data": {
             "protocol": "Protocol"
@@ -473,7 +473,7 @@
         },
         "rf_protocol_setup": {
           "title": "Protocol parameters",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#57-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa",
           "description": "**{name}** — {protocol}.\n\n{description}\n\nThese frames contain sync spaces longer than a TellStick can send, so they are only offered on an **RF** entry with a radio frequency transmitter at 433.92 MHz.",
           "data": {
             "on_device_id": "Device ID",
@@ -509,13 +509,13 @@
         },
         "generic_rf_listen_on": {
           "title": "Record ON signal",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
-          "description": "Press the **ON button** on your remote now.\n\nThe rtl_433 add-on will capture the raw pulse timings. Click **Check** after pressing the button.\n\n{debug_info}",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
+          "description": "Press the **ON button** on your remote now.\n\nThe last signal your receiver or rtl_433 reports is used. Click **Check** after pressing the button.\n\n{debug_info}",
           "data": {}
         },
         "generic_rf_confirm_on": {
           "title": "ON signal captured",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "Signal captured from **{model}** ({timings_count} timings).\n\nDo you want to record a separate OFF signal? If not, the ON signal will be used for both ON and OFF.",
           "data": {
             "record_off": "Record a separate OFF signal"
@@ -523,13 +523,13 @@
         },
         "generic_rf_listen_off": {
           "title": "Record OFF signal",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "Press the **OFF button** on your remote now.\n\nClick **Check** after pressing the button.\n\n{debug_info}",
           "data": {}
         },
         "generic_rf_confirm_on_light": {
           "title": "ON signal captured",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "Signal captured from **{model}** ({timings_count} timings).\n\nDo you want to record a separate OFF signal and/or dim levels? If not, the ON signal will be used for all states.",
           "data": {
             "record_off": "Record a separate OFF signal"
@@ -537,7 +537,7 @@
         },
         "generic_rf_dim_choice": {
           "title": "Dim levels",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "Do you want to record specific dim level signals for **{name}**?\n\nThis lets you dim the device to preset levels.",
           "data": {
             "record_dim": "Record dim level signals"
@@ -545,7 +545,7 @@
         },
         "generic_rf_dim_level_select": {
           "title": "Select dim level",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "Which dim level do you want to record next for **{name}**?\n\nAlready recorded: {recorded}",
           "data": {
             "dim_level": "Dim level"
@@ -553,31 +553,31 @@
         },
         "generic_rf_listen_dim": {
           "title": "Record {dim_level}% dim signal",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "Set your device to {dim_level}% brightness and press the remote button now.\n\nClick **Check** after pressing the button.\n\n{debug_info}",
           "data": {}
         },
         "generic_rf_listen_up": {
           "title": "Record UP signal",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
-          "description": "Press the **UP button** on your cover/blind remote now.\n\nThe rtl_433 add-on will capture the raw pulse timings. Click **Check** after pressing the button.\n\n{debug_info}",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
+          "description": "Press the **UP button** on your cover/blind remote now.\n\nThe last signal your receiver or rtl_433 reports is used. Click **Check** after pressing the button.\n\n{debug_info}",
           "data": {}
         },
         "generic_rf_confirm_up": {
           "title": "UP signal captured",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "UP signal captured from **{model}** ({timings_count} timings).\n\nNow record the DOWN signal.",
           "data": {}
         },
         "generic_rf_listen_down": {
           "title": "Record DOWN signal",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "Press the **DOWN button** on your cover/blind remote now.\n\nClick **Check** after pressing the button.\n\n{debug_info}",
           "data": {}
         },
         "generic_rf_confirm_down": {
           "title": "DOWN signal captured",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "DOWN signal captured from **{model}** ({timings_count} timings).\n\nOptionally record a STOP signal.",
           "data": {
             "record_stop": "Record a STOP signal"
@@ -585,7 +585,7 @@
         },
         "generic_rf_listen_stop": {
           "title": "Record STOP signal",
-          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
+          "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf",
           "description": "Press the **STOP button** on your cover/blind remote now.\n\nClick **Check** after pressing the button.\n\n{debug_info}",
           "data": {}
         }

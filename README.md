@@ -49,7 +49,7 @@ radio to integrations that bring their own protocols.
 >   Honeywell are deliberately left to their own integrations, which send through this
 >   hub's transmitter — except Somfy RTS, which runs at 433.42 MHz and therefore needs a
 >   CC1101 rather than a TellStick. Setup for all four:
->   [User Guide §5.7](docs/USER_GUIDE.md#57-somfy-rts-kaku-novy-and-honeywell-string-lights).
+>   [User Guide §5.8](docs/USER_GUIDE.md#58-somfy-rts-kaku-novy-and-honeywell-string-lights).
 >
 > Receiver entities need **HA 2026.11+**; the transmitter half needs 2026.5+.
 > See [RF adapters](#rf-adapters-for-other-integrations) and
@@ -585,7 +585,7 @@ no TellStick can serve: it runs at 433.42 MHz, outside the crystal, so it needs 
 CC1101 transmitter of its own.
 
 Step-by-step setup, pairing and the limits of each:
-**[→ User Guide §5.7](docs/USER_GUIDE.md#57-somfy-rts-kaku-novy-and-honeywell-string-lights)**
+**[→ User Guide §5.8](docs/USER_GUIDE.md#58-somfy-rts-kaku-novy-and-honeywell-string-lights)**
 
 ### Receiving — experimental
 
@@ -643,8 +643,17 @@ Both are available, behind optional settings:
   integration can import its sensor values as Home Assistant sensors — **Configure →
   Settings → RTL-433 sensors**. Off by default.
 - **Generic RF record and replay.** For a remote no protocol can decode, the
-  add-device flow can record its raw pulses (Duo) and replay them: on/off, a dim
+  add-device flow records its raw pulses and replays them: on/off, a dim
   sequence, or up/down/stop for a cover. Stored per device.
+
+  The TellStick never records: it hands over decoded events, not air captures.
+  The flow takes the last signal the **rtl_433** add-on reports (MQTT first,
+  then its log), or — on an entry added as **Radio frequency transmitter** —
+  the last signal its **RF receivers** heard. A TellStick entry can therefore
+  record through rtl_433 only. Replay is exact through an RF transmitter; a Duo
+  or Net v1 rounds to 10 µs and splits a gap longer than 2550 µs, so a frame
+  with a long sync space may not be recognised. See
+  [User Guide §5.6](docs/USER_GUIDE.md#56-record-a-remote-generic-rf).
 
 Neither replaces the protocol paths: Duo, Net v1 and Net v2 / ZNet work as described
 above.

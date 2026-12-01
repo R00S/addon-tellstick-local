@@ -21,8 +21,9 @@
    - 5.3 [Kjell & Company / Tuya-MOES curtain motor (Duo only)](#53-kjell--company--tuya-moes-curtain-motor-duo-only)
    - 5.4 [Pairing, factory reset and end positions](#54-pairing-factory-reset-and-end-positions-the-motors-own-buttons)
    - 5.5 [Import a Flipper .sub / RAW code](#55-import-a-flipper-sub--raw-code)
-   - 5.6 [RF protocol devices (EV1527, PT2262, Hörmann, Marantec, Pilota Casa)](#56-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa)
-   - 5.7 [Somfy RTS, KAKU, Novy and Honeywell String Lights](#57-somfy-rts-kaku-novy-and-honeywell-string-lights)
+   - 5.6 [Record a remote (Generic RF)](#56-record-a-remote-generic-rf)
+   - 5.7 [RF protocol devices (EV1527, PT2262, Hörmann, Marantec, Pilota Casa)](#57-rf-protocol-devices-ev1527-pt2262-hörmann-marantec-pilota-casa)
+   - 5.8 [Somfy RTS, KAKU, Novy and Honeywell String Lights](#58-somfy-rts-kaku-novy-and-honeywell-string-lights)
 6. [Editing a device](#6-editing-a-device)
 7. [Grouping devices](#7-grouping-devices)
    - 7.1 [Grouping multi-probe sensors](#71-grouping-multi-probe-sensors)
@@ -424,7 +425,58 @@ A `.sub` that names a protocol (Princeton, Keeloq, …) carries no timings and i
 rejected with `invalid_code`: replaying it would need a decoder, which this
 import deliberately does not add.
 
-### 5.6 RF protocol devices (EV1527, PT2262, Hörmann, Marantec, Pilota Casa)
+### 5.6 Record a remote (Generic RF)
+
+For a remote whose protocol nothing here implements and that no Home Assistant
+integration owns, record the button press itself and replay it. Nothing is
+decoded: the pulse train is stored as it was heard and sent again.
+
+Add device → **Add Generic RF device (record from remote)**. Name the device,
+choose **Switch (ON/OFF)**, **Dimmer/Light (ON/OFF/DIM)** or
+**Cover/Blind (UP/DOWN/STOP)**, and set how many times the stored frame is sent
+(1–50, 10 is a good default). Each button then gets its own listen step: press
+the remote, click **Check**, confirm. A cover asks for UP, then DOWN, then
+optionally STOP; a light can record a separate OFF and individual dim levels.
+
+#### What records the press
+
+Not the TellStick. telldusd and the Net firmware hand over a decoded event
+(protocol, model, house, unit, method), never the pulse train, and a remote no
+decoder recognises produces no event at all. The flow takes the timings from:
+
+1. the **rtl_433** add-on over MQTT (its `codes` field),
+2. the rtl_433 add-on's log, and
+3. on an entry added as **Radio frequency transmitter** (§19, §21), the last
+   signal one of its **RF receivers** heard — an ESPHome CC1101, or an SDR app
+   that publishes `radio_frequency` timings.
+
+Which entry the device is added to therefore decides the sources. A TellStick
+entry has no **Receivers** field (only an RF entry does, §21) and its own
+receiver is never offered, so it records through rtl_433 only. The capture also
+has to arrive after the listen step opened, and it is the last signal the
+receiver reported, capped at 600 pulses: press once, cleanly, then **Check**.
+
+#### How well the replay comes out
+
+- On an **RF transmitter** (ESPHome CC1101, Broadlink RM4 Pro, §19) the stored
+durations are sent unchanged, so the copy is as good as the capture.
+- On a **TellStick Duo or Net v1** every duration is rounded to 10 µs and a gap
+  longer than 2550 µs is split into chunks with a 10 µs seam. A frame with a
+  long sync space — most gate and blind remotes, and most `rf-protocols` codes
+  — is unlikely to be recognised. Prefer an RF transmitter where fidelity
+  matters.
+- **Net v2 / ZNet cannot send raw pulses** at all, so the device will not
+  transmit there.
+
+#### What it cannot do
+
+- **Rolling codes** (most modern garage doors and car remotes) change on every
+  press, so a recording is stale by definition.
+- One band per entry: 433.92 MHz OOK only, everything else is ignored.
+- Nothing is decoded, so there is no position, dim percentage or feedback — it
+  is a button that sends a frame.
+
+### 5.7 RF protocol devices (EV1527, PT2262, Hörmann, Marantec, Pilota Casa)
 
 Add device → Add by protocol → **RF protocol device**. These encoders come from
 `rf-protocols` and cover protocols that **no Home Assistant integration** owns:
@@ -452,9 +504,9 @@ Hood and Honeywell String Lights are *not* implemented here: each already has
 its own Home Assistant integration, and that integration is what you should
 install. Three of them send through this hub's **Radio frequency transmitter**
 (§18); Somfy RTS needs a radio that can tune to 433.42 MHz, which a TellStick
-cannot. Step-by-step setup for all four is in §5.7.
+cannot. Step-by-step setup for all four is in §5.8.
 
-### 5.7 Somfy RTS, KAKU, Novy and Honeywell String Lights
+### 5.8 Somfy RTS, KAKU, Novy and Honeywell String Lights
 
 These four devices are **not** added inside this integration. Each one already
 has a Home Assistant integration that implements its protocol properly, and a
@@ -1033,7 +1085,7 @@ joined by a 10 µs mark (§18). Most of the wider RF family therefore cannot be
 sent by a TellStick at all: EV1527 and PT2262 start with an 8.5–10.9 ms sync
 space, Hörmann with a 12 ms sync mark, Marantec with a 10 ms space, Pilota Casa
 with a 6.6 ms pause. Those protocols are offered only on an **RF** entry
-(§5.6), where true timings go to the transmitter unchanged. The same applies to
+(§5.7), where true timings go to the transmitter unchanged. The same applies to
 most Flipper `.sub` codes (§5.5).
 
 ### An unknown remote is labelled, not decoded
@@ -1451,7 +1503,9 @@ at all and the entry stays send-only.
    code switch** (a small, enumerable set). That is offered as a new device,
    the same press-to-discover flow a TellStick uses.
 3. Any other code is ignored and logged at debug level. A receiver hears far
-   more than this project can name.
+   more than this project can name. If it is a remote you want to control,
+   record it as a Generic RF device (§5.6): that flow takes the same last
+   signal and keeps the timings.
 
 Identical codes heard within 0.4 s of each other count as one press, because a
 receiver often reports the repeats of a single press separately.
@@ -1468,8 +1522,10 @@ receiver often reports the repeats of a single press separately.
   so a frame from a protocol without a matching device can be offered as an
   arctech device. Check a discovered device before adding it — the same advice
   as section 5.1.
-- **No raw capture.** You cannot record an arbitrary remote's pulses for
-  replay; only codes that map to a device or the arctech parser are used.
+- **One signal is kept, not a library.** The entry remembers only the last
+  signal each receiver reported. Section 5.6 can turn that one into a
+  replayable device while its listen step is open; there is no history of past
+  codes to choose from.
 - **Requires Home Assistant 2026.11 or later** (receiver support), and a
   receiver that is already working. If none is listed, add one first.
 

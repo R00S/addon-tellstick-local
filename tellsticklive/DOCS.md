@@ -96,8 +96,15 @@ All device management happens in the integration under **Settings → Devices & 
   
   See the [README](https://github.com/R00S/addon-tellstick-local#rtl-433-sensor-auto-discovery)
   for detailed setup instructions and MQTT configuration examples.
-- **Generic RF record & replay** — click **Add device** → **"Record Generic RF"** to
-  capture and replay signals from ANY 433 MHz device (even unsupported protocols)
+- **Generic RF record & replay** — **Add device** → **"Add Generic RF device
+  (record from remote)"** records a button press from any 433 MHz remote and
+  replays it, unsupported protocols included. What records the press is the
+  **rtl_433** add-on (MQTT, then its log) or, on an entry added as *Radio
+  frequency transmitter*, that entry's **RF receivers** — never a TellStick,
+  which reports decoded events rather than air captures. Replay is exact through
+  an RF transmitter; a Duo or Net v1 rounds to 10 µs and cannot send a gap
+  longer than 2550 µs. See [User Guide
+  §5.6](https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#56-record-a-remote-generic-rf).
 
 See the [project README](https://github.com/R00S/addon-tellstick-local) for
 full pairing instructions and supported devices.
