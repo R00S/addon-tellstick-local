@@ -133,3 +133,15 @@ is no Home Assistant frontend in this workspace.
   carries `# noqa: F401` and is kept for the mirrored dict shape.
 - Source and `tellsticklive/rootfs/usr/share/tellstick_local/` are identical;
   `tellsticklive/config.yaml` is untouched.
+
+### Verified on the live instance
+
+- App `4.0.1.2.20261202101044` installed on the HAOS instance; its diagnostics
+  report `integration_manifest.version` 4.0.1.2, so the new code is loaded.
+- After a full restart all three entries are `loaded`, and `system_log` has no
+  TellStick warning or error at all. The four entries this patch targets (the
+  RF subscribe retry and the three PoC registrations) are gone.
+- Diagnostics for the RF mirror list the receiver under both `configured` and
+  `subscribed`, with `subscribe_errors: 1` — the expected first attempt before
+  the SDR entry existed — and signals arriving. That attempt used to be the
+  logged warning.
