@@ -359,7 +359,7 @@ def _remove_stale_device_cards(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 @callback
 def _clear_orphaned_tombstones(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove stale entity and device registry tombstones at startup.
+    """Remove stale entity registry tombstones at startup.
 
     Before v2.1.12.2 the options-flow delete paths did not pop tombstones
     after calling async_remove / async_remove_device.  If a user deleted a
@@ -374,15 +374,15 @@ def _clear_orphaned_tombstones(hass: HomeAssistant, entry: ConfigEntry) -> None:
       new entity silently reuses the old UUID, which links it to the old
       entity's recorder history.
     - Device tombstone (DeletedDeviceEntry): since HA 2025.6 this stores
-      ``area_id``, ``labels``, AND ``name_by_user`` in addition to
-      ``config_entries``, ``connections``, ``identifiers``, and the device UUID.
-      ``to_device_entry()`` restores all of them on re-add.  This is the direct
-      cause of area/label inheritance when a device is deleted and re-added
-      (Issue #33, jet001se report).  Clearing the tombstone prevents the old
-      area, labels, and name from being resurrected on re-add.
+      ``area_id``, ``labels``, ``name_by_user``, connections and identifiers,
+      and ``to_device_entry()`` restores them on re-add.  The device removal
+      paths clear the first three before removing the device, so the tombstone
+      HA writes carries no stale area, labels or name (Issue #33).  Reading
+      ``device_registry.deleted_devices`` is deprecated in HA 2026.12 and is
+      no longer needed.
 
-    Clearing both tombstones at startup ensures every re-added device starts
-    truly fresh.  Issue #33.
+    Clearing the entity tombstones at startup ensures a re-added entity does
+    not inherit the old UUID and recorder history.  Issue #33.
     """
     # --- Entity registry tombstones ---
     ent_reg = er.async_get(hass)
@@ -403,22 +403,6 @@ def _clear_orphaned_tombstones(hass: HomeAssistant, entry: ConfigEntry) -> None:
         _LOGGER.debug(
             "Cleared %d orphaned entity tombstone(s) for entry %s (Issue #33)",
             len(orphan_ent_keys),
-            entry.entry_id,
-        )
-
-    # --- Device registry tombstones ---
-    dev_reg = dr.async_get(hass)
-    orphan_dev_ids = [
-        dev_id
-        for dev_id, deleted_dev in list(dev_reg.deleted_devices.items())
-        if entry.entry_id in deleted_dev.config_entries
-    ]
-    for dev_id in orphan_dev_ids:
-        dev_reg.deleted_devices.pop(dev_id, None)
-    if orphan_dev_ids:
-        _LOGGER.debug(
-            "Cleared %d orphaned device tombstone(s) for entry %s (Issue #33)",
-            len(orphan_dev_ids),
             entry.entry_id,
         )
 
@@ -1929,27 +1913,14 @@ async def async_remove_config_entry_device(
                         ent.entity_id,
                     )
 
-    # Schedule device registry tombstone clearing AFTER HA removes the device.
-    # When this function returns True, HA calls
-    # async_update_device(device.id, remove_config_entry_id=entry.entry_id)
-    # which (since we have only one config entry per device) calls
-    # async_remove_device() — moving the device to deleted_devices.
-    # We schedule a task to pop the tombstone so the old area, labels, and
-    # name_by_user are not resurrected on re-add (HA 2025.6+ stores these in
-    # DeletedDeviceEntry and to_device_entry() restores them).
-    #
-    # No race condition: async_create_task schedules a new asyncio Task that
-    # cannot start until the current coroutine returns and the caller's
-    # synchronous @callback (async_update_device → async_remove_device) has
-    # already completed.  The tombstone is guaranteed to exist by the time the
-    # task runs.  Issue #33.
-    _dev_entry_id = device_entry.id
-
-    async def _clear_device_tombstone() -> None:
-        dev_reg = dr.async_get(hass)
-        dev_reg.deleted_devices.pop(_dev_entry_id, None)
-
-    hass.async_create_task(_clear_device_tombstone())
+    # Clear the details HA copies into the device tombstone when it removes
+    # the device: area_id, labels and name_by_user are restored from it on
+    # re-add (Issue #33).  Clearing them here makes the tombstone harmless
+    # without reading the deprecated device_registry.deleted_devices.
+    dev_reg = dr.async_get(hass)
+    dev_reg.async_update_device(
+        device_entry.id, area_id=None, labels=set(), name_by_user=None
+    )
 
     return True
 

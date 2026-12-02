@@ -51,3 +51,38 @@ The 4.0.0.x line is in [`main-4.0.0.x.md`](main-4.0.0.x.md).
   is no Home Assistant frontend in this workspace.
 - `tellsticklive/config.yaml` is intentionally untouched: the dev channel's
   config names `dev`, and stable is written by `deploy.yaml` after a build.
+
+## 4.0.1.1 — no deprecated device-tombstone access
+
+Patch on the 4.0.1.0 line, found by testing the 4.0.1.0 build on the live
+Home Assistant 2026.12 instance.
+
+### Cause
+
+Deleting a device read and popped `device_registry.deleted_devices`, which HA
+2026.12 reports as deprecated and an internal implementation detail (removal
+planned for 2027.9.0). The startup cleanup also iterated that container, and
+the same log entry flagged `DeletedDeviceEntry.config_entries`.
+
+### Fix
+
+- The three device removal paths (device page, options-flow delete, discovery
+delete) now clear `area_id`, `labels` and `name_by_user` with
+`async_update_device()` before `async_remove_device()`. HA copies those three
+fields into the tombstone it writes, so the tombstone carries no stale details
+and the deprecated container is never read. Issue #33 behaviour is unchanged:
+a re-added device still starts with a fresh area, labels and name.
+- The startup device-tombstone sweep was removed. Entity tombstones are still
+cleared at startup, which is what prevents a re-added entity from inheriting
+the old UUID and recorder history.
+- No other logic changed.
+
+### Verified
+
+- HA 2026.12.0b5 venv: `tests/test_ha_integration.py` passes all 7 tests after
+the change, and no Python code references `deleted_devices` any more.
+
+### Not verified yet
+
+- The live 4.0.1.1 build had not been installed when this section was written;
+the live log check and a device deletion are recorded separately.

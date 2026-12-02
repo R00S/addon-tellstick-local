@@ -2439,12 +2439,13 @@ class TellStickLocalOptionsFlow(config_entries.OptionsFlow):
             )
             if device_entry:
                 dev_id = device_entry.id
+                # Clear what HA copies into the device tombstone so the old
+                # area, labels, and name are not resurrected on re-add.
+                # Issue #33.
+                dev_reg.async_update_device(
+                    dev_id, area_id=None, labels=set(), name_by_user=None
+                )
                 dev_reg.async_remove_device(dev_id)
-                # Clear the device tombstone so the old area, labels, and
-                # name_by_user are not resurrected when the device is re-added.
-                # HA 2025.6+ stores these in DeletedDeviceEntry and
-                # to_device_entry() restores them on re-add.  Issue #33.
-                dev_reg.deleted_devices.pop(dev_id, None)
 
             new_options = dict(self.config_entry.options)
             new_options[CONF_DEVICES] = new_devices
@@ -2552,10 +2553,13 @@ class TellStickLocalOptionsFlow(config_entries.OptionsFlow):
                 )
                 if device_entry:
                     dev_id = device_entry.id
+                    # Clear what HA copies into the device tombstone so the
+                    # old area, labels, and name are not resurrected on
+                    # re-add.  Issue #33.
+                    dev_reg.async_update_device(
+                        dev_id, area_id=None, labels=set(), name_by_user=None
+                    )
                     dev_reg.async_remove_device(dev_id)
-                    # Clear tombstone so area/labels/name_by_user are not
-                    # resurrected on re-add (HA 2025.6+).  Issue #33.
-                    dev_reg.deleted_devices.pop(dev_id, None)
 
                 if ignore:
                     ignored[uid] = cfg.get(CONF_DEVICE_NAME, uid)
