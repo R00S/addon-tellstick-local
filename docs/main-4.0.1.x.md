@@ -277,8 +277,10 @@ that answers slower than localhost.
   `issues: null` for all three.
 - `homeassistant.reload_config_entry` on the primary — the path that used to
   re-register every device — returned in **0.38 s** and the entry was
-  `loaded` again after **0.58 s**. That entry has 21 devices: about 1,400
-  connections on the old path, 127 on the new one.
+  `loaded` again after **0.58 s**. That entry has 21 devices already
+  registered in telldusd: the old loop re-read that registry once per device
+  (21 × 106 = 2,226 connections, plus a parameter read per candidate); a
+  reload now reads it once (106 connections).
 - `system_log` has no entry from the integration. Two entries about
   `/addons/…/logs` appeared only because this verification fetched the app
   log through the Supervisor WebSocket proxy (the endpoint returns
