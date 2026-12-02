@@ -135,6 +135,19 @@ is no Home Assistant frontend in this workspace.
 - Source and `tellsticklive/rootfs/usr/share/tellstick_local/` are identical;
   `tellsticklive/config.yaml` is untouched.
 
+### Verified on the live instance
+
+- App `4.0.1.3.20261202110649` installed on the HAOS instance; diagnostics
+  report `integration_manifest.version` 4.0.1.3 and `issues: []`.
+- All three entries are `loaded` after a full restart: the Duo primary, the
+  ZNet mirror and the receive-only `TellStick RF (sdr … ook receiver)` mirror.
+- Reproduced the reported action: `cover.stop_cover` on the Generic RF curtain
+  motor (`generic_rf_ad42cb4c`), the device name in the user's log. The same
+  command produced "Mirror raw command failed" with the `probatio` traceback
+  on 4.0.1.2; after the update `system_log` has no TellStick entry at all.
+- The only mirror without a transmitter is the SDR entry, so the Duo still
+  transmitted the STOP and the receive-only mirror was skipped quietly.
+
 ## 4.0.1.2 — quiet the Health dialog
 
 **Branch:** `main` · **Date:** 2026-12-02
