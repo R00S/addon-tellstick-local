@@ -94,12 +94,15 @@ mirrors), 49 entities are present, and the system log has no
 `POST /api/config/config_entries/flow` with `entry_id` and the Duo's current
 host and ports. It returned `abort` / `reconfigure_successful`, the entry
 reloaded to `loaded`, and no deprecation or update-listener entry appeared.
+- The device tombstone path was exercised live. An arctech bell was added
+through the Add device subentry flow, given an area, a user name and a label,
+then removed with `config/device_registry/remove` (the command behind the
+device page's Delete action). The device was gone afterwards, the log had no
+`deleted_devices` entry, and re-adding the same code restored the same device
+id with `name_by_user`, `area_id` and `labels` all empty. The test device was
+deleted again, leaving the registry as it was.
 
 ### Not verified
 
-- No device was deleted on the live instance, so the tombstone contents were
-not observed. The removal path is verified against HA's
-`async_remove_device()` source, which copies `area_id`, `labels` and
-`name_by_user` into the tombstone, and by clearing them first.
 - The Health dialog and the global Add device dialog were not rendered; there
 is no Home Assistant frontend in this workspace.
