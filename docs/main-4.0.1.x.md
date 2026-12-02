@@ -186,3 +186,90 @@ is no Home Assistant frontend in this workspace.
   `subscribed`, with `subscribe_errors: 1` — the expected first attempt before
   the SDR entry existed — and signals arriving. That attempt used to be the
   logged warning.
+
+## 4.0.1.4 — one registry read per setup, not one per device
+
+**Branch:** `main` · **Date:** 2026-12-02
+
+Issue
+[#133](https://github.com/R00S/addon-tellstick-local/issues/133): on an
+Odroid M1 with 41 stored devices, Home Assistant cancelled setup
+("Bootstrap stage 2 timeout") while `async_setup_entry` was re-registering
+the stored devices with telldusd.
+
+### Cause
+
+`async_setup_entry` calls `find_or_add_device_params()` (or
+`find_or_add_device()`) for every stored device. Each of those called
+`list_devices()`, which reads `tdGetNumberOfDevices`, `tdGetDeviceId`,
+`tdGetProtocol` and three `tdGetDeviceParameter` calls per device — one
+fresh TCP connection per command, because telldusd closes the connection
+after every message. `find_or_add_device_params()` then read every
+candidate's parameters again, one connection each, to compare them.
+
+With N stored devices the registry alone cost Σ(1 + 5i) ≈ 2.5N²
+connections — about 4,100 for 41 devices — the parameter comparison added
+about 800 more, and each missing device still needs six connections (one
+command each) for its own writes. That is roughly 5,000 short-lived
+connections for the reporter's 41 devices, and it grows with any hardware
+that answers slower than localhost.
+
+### Fix
+
+- **The registry is cached on the controller.** `list_devices()` reads
+  telldusd at most once per `DEVICE_LIST_CACHE_SECONDS` (60 s) and returns
+  copies, so a caller mutating an entry cannot corrupt the cache.
+  `connect()` and `disconnect()` clear it.
+- **The cache follows our own writes.** `add_device()` records the device it
+  just created — replacing an entry with the same ID, which a registry read
+  overlapping the add could have produced — and `remove_device()` drops it,
+  so a setup pass never re-reads the registry merely because it added
+  something.
+- **Parameters are compared in memory.**
+  `find_or_add_device_params()` matches against the cached entry. A
+  parameter the entry does not know yet (`system`, `units`, …) is read once
+  from telldusd and remembered on that entry; the per-candidate
+  `tdGetDeviceParameter` loop is gone.
+- **The cache cannot drift from telldusd.** A partially failed add —
+  telldusd creates the device before the field writes — removes the
+  half-configured device again and invalidates the cache, so a retry does not
+  leave a stub behind. A read that failed on any device is returned to that
+  caller but not cached, and a generation counter stops a read that was
+  already in flight from repopulating a cache that `connect()`/`disconnect()`
+  cleared.
+- **Why a 60 s window at all:** to notice a registry changed outside the
+  integration (`tdtool` in the app console, or a daemon restart). A reload
+  creates a new controller, so it always starts from a fresh read.
+
+### Verified
+
+- New `tests/test_client_device_cache.py` runs the real
+  `TellStickController` against a fake telldusd that counts connections:
+  36/36 checks pass.
+  - A cold 40-device setup uses **241** connections; the old code path made
+    about **4,960** (Σ(7 + 6i) for i = 0…39: registry re-read, parameter
+    comparison, and six connections per device for its own writes).
+  - 40 devices cost less than 6× a 10-device setup (linear, not quadratic).
+  - A reload with 41 devices uses 206 connections with the test's
+    `house`/`unit` devices, and 288 when the stored parameters are
+    `system`/`units` (one extra read per unknown parameter). Both find every
+    device by its telldusd ID and create no duplicate.
+  - Also covered: repeated lookups are free, the TTL expires, `add_device`
+    and `remove_device` keep the cache correct, a read overlapping an add
+    leaves one entry, `connect()`/`disconnect()` invalidate, a failed add
+    removes its stub so a retry registers one device, a partial read is not
+    cached, non-house parameters are read once and reused, and the app-config
+    import path reuses the setup read.
+- `tests/test_ha_integration.py` loads the integration on Home Assistant
+  2026.12.0b5 in a Python 3.14.10 venv; `pyflakes` is clean on the changed
+  files.
+- Source and `tellsticklive/rootfs/usr/share/tellstick_local/` are identical;
+  `tellsticklive/config.yaml` is untouched.
+
+### Not verified
+
+- Not reproduced on the reporter's Odroid M1 with 41 devices. The fix is
+  measured as TCP connections against a local fake daemon — the quantity
+  that produced the timeout — not as wall-clock time on that hardware.
+- No live Home Assistant instance was upgraded to this build as part of this
+  change; the 41-device startup was not timed on real hardware.

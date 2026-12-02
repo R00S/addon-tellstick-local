@@ -25,7 +25,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -187,6 +189,22 @@ class SensorEvent:
 # TellStick TCP client
 # ---------------------------------------------------------------------------
 
+# How long a registry read is reused.  telldusd's device list only changes
+# when this integration adds or removes a device (both are tracked on the
+# cached copy), so the window exists just to notice changes made outside the
+# integration — tdtool in the app console, or a daemon restart.
+# Registering the stored devices during setup calls find_or_add_device*()
+# once per device; without this cache every one of those calls re-read the
+# whole registry and all of its parameters, which was O(N²) short-lived TCP
+# connections and could exceed Home Assistant's setup timeout (issue #133).
+DEVICE_LIST_CACHE_SECONDS = 60.0
+
+
+def _copy_device(device: dict[str, Any]) -> dict[str, Any]:
+    """Return a device entry the caller may mutate without touching the cache."""
+    return dict(device, params=dict(device.get("params", {})))
+
+
 @dataclass
 class TellStickController:
     """Manages connections to telldusd command and event sockets."""
@@ -200,9 +218,23 @@ class TellStickController:
     _event_task: asyncio.Task | None = field(default=None, init=False, repr=False)
     _callbacks: list[Callable[[Any], None]] = field(default_factory=list, init=False, repr=False)
     on_disconnect: Callable[[], None] | None = field(default=None, repr=False)
+    # Cached telldusd device registry (see list_devices).
+    _device_cache: list[dict[str, Any]] | None = field(
+        default=None, init=False, repr=False
+    )
+    _device_cache_at: float = field(default=0.0, init=False, repr=False)
+    # Guards the cache so a discovery task registering a device cannot race a
+    # setup pass that is reading the registry.
+    _device_cache_lock: asyncio.Lock = field(
+        default_factory=asyncio.Lock, init=False, repr=False
+    )
+    # Bumped by every invalidation so a fetch that was already in flight does
+    # not repopulate a cache that was cleared while it ran.
+    _cache_generation: int = field(default=0, init=False, repr=False)
 
     async def connect(self) -> None:
         """Open the event socket (commands use one-shot connections)."""
+        self._invalidate_device_cache()
         self._event_reader, self._event_writer = await asyncio.open_connection(
             self.host, self.event_port
         )
@@ -221,6 +253,7 @@ class TellStickController:
                 await self._event_writer.wait_closed()
             except Exception:  # noqa: BLE001
                 pass
+        self._invalidate_device_cache()
 
     def start_event_listener(self) -> None:
         """Start listening for events in the background."""
@@ -355,43 +388,135 @@ class TellStickController:
         device_id = await self._call_int("tdAddDevice", [])
         if device_id <= 0:
             raise RuntimeError(f"tdAddDevice returned error code {device_id}")
-        await self._call_int(
-            "tdSetName", [_encode_int(device_id), _encode_string(name)]
-        )
-        await self._call_int(
-            "tdSetProtocol", [_encode_int(device_id), _encode_string(protocol)]
-        )
-        # Strip vendor suffix (e.g. "selflearning-switch:luxorparts" →
-        # "selflearning-switch") — telldusd only knows the base model name.
-        # Also map RF event model names to telldusd model names: RF events
-        # report "selflearning" but ProtocolNexa::methods() only recognises
-        # "selflearning-switch" and "selflearning-dimmer".
-        td_model = model.split(":")[0] if model else ""
-        _RF_TO_TELLDUSD = {"selflearning": "selflearning-switch"}
-        td_model = _RF_TO_TELLDUSD.get(td_model, td_model)
-        if td_model:
+        try:
             await self._call_int(
-                "tdSetModel", [_encode_int(device_id), _encode_string(td_model)]
+                "tdSetName", [_encode_int(device_id), _encode_string(name)]
             )
-        for param_name, param_value in parameters.items():
             await self._call_int(
-                "tdSetDeviceParameter",
-                [
-                    _encode_int(device_id),
-                    _encode_string(param_name),
-                    _encode_string(param_value),
-                ],
+                "tdSetProtocol",
+                [_encode_int(device_id), _encode_string(protocol)],
             )
+            # Strip vendor suffix (e.g. "selflearning-switch:luxorparts" →
+            # "selflearning-switch") — telldusd only knows the base model name.
+            # Also map RF event model names to telldusd model names: RF events
+            # report "selflearning" but ProtocolNexa::methods() only recognises
+            # "selflearning-switch" and "selflearning-dimmer".
+            td_model = model.split(":")[0] if model else ""
+            _RF_TO_TELLDUSD = {"selflearning": "selflearning-switch"}
+            td_model = _RF_TO_TELLDUSD.get(td_model, td_model)
+            if td_model:
+                await self._call_int(
+                    "tdSetModel",
+                    [_encode_int(device_id), _encode_string(td_model)],
+                )
+            for param_name, param_value in parameters.items():
+                await self._call_int(
+                    "tdSetDeviceParameter",
+                    [
+                        _encode_int(device_id),
+                        _encode_string(param_name),
+                        _encode_string(param_value),
+                    ],
+                )
+        except Exception:
+            # telldusd has already created the device, so a half-configured
+            # one would stay behind — it matches no stored parameters, and the
+            # next setup would register a second copy.  Remove it on a
+            # best-effort basis, forget the cached registry, and let the
+            # caller see the original error.
+            with suppress(Exception):
+                await self.remove_device(device_id)
+            self._invalidate_device_cache()
+            raise
+        async with self._device_cache_lock:
+            self._remember_added_device(device_id, protocol, parameters)
         return device_id
+
+    def _remember_added_device(
+        self, device_id: int, protocol: str, parameters: dict[str, str]
+    ) -> None:
+        """Record a device we just created in the cached registry."""
+        if self._device_cache is None:
+            return
+        params = {str(key): str(value) for key, value in parameters.items()}
+        entry = {
+            "id": device_id,
+            "protocol": protocol.lower(),
+            "house": params.get("house", ""),
+            "unit": params.get("unit", ""),
+            "code": params.get("code", ""),
+            "params": params,
+        }
+        # A registry read that overlapped the writes above may already have
+        # seen this device; keep exactly one entry per telldusd ID.
+        for index, dev in enumerate(self._device_cache):
+            if dev["id"] == device_id:
+                self._device_cache[index] = entry
+                return
+        self._device_cache.append(entry)
 
     async def remove_device(self, device_id: int) -> None:
         """Remove a device from telldusd."""
         await self._call_int("tdRemoveDevice", [_encode_int(device_id)])
+        async with self._device_cache_lock:
+            if self._device_cache is not None:
+                self._device_cache = [
+                    dev for dev in self._device_cache if dev["id"] != device_id
+                ]
+
+    def _invalidate_device_cache(self) -> None:
+        """Forget the cached registry (new connection or closed session)."""
+        self._device_cache = None
+        self._device_cache_at = 0.0
+        self._cache_generation += 1
 
     async def list_devices(self) -> list[dict[str, Any]]:
-        """Return all devices registered in telldusd as a list of dicts."""
+        """Return all devices registered in telldusd as a list of dicts.
+
+        The registry is read at most once per ``DEVICE_LIST_CACHE_SECONDS``
+        and the cached copy is kept in sync with the ``add_device`` and
+        ``remove_device`` calls made through this controller.  A setup pass
+        that registers dozens of devices therefore reads the registry once
+        instead of once per device (issue #133).
+        """
+        if self._cache_is_fresh():
+            return self._cached_devices()
+        # Double-checked under the lock: a second caller that waited for a
+        # fetch must not start another one.
+        async with self._device_cache_lock:
+            if self._cache_is_fresh():
+                return self._cached_devices()
+            generation = self._cache_generation
+            devices, complete = await self._fetch_devices()
+            # A read that failed on any device is used for this caller but
+            # not cached: caching it would hide that device from the next
+            # lookup, which could then register it a second time.
+            if complete and generation == self._cache_generation:
+                self._device_cache = devices
+                self._device_cache_at = time.monotonic()
+            return [_copy_device(dev) for dev in devices]
+
+    def _cache_is_fresh(self) -> bool:
+        """Return True while the cached registry may still be used."""
+        return (
+            self._device_cache is not None
+            and time.monotonic() - self._device_cache_at
+            < DEVICE_LIST_CACHE_SECONDS
+        )
+
+    def _cached_devices(self) -> list[dict[str, Any]]:
+        """Return copies of the cached registry."""
+        return [_copy_device(dev) for dev in self._device_cache or []]
+
+    async def _fetch_devices(self) -> tuple[list[dict[str, Any]], bool]:
+        """Read the whole device registry from telldusd (uncached).
+
+        Returns the devices and whether every one of them was read without
+        error; a partial list is returned but must not be cached.
+        """
         count = await self._call_int("tdGetNumberOfDevices", [])
         devices: list[dict[str, Any]] = []
+        complete = True
         for i in range(count):
             try:
                 device_id = await self._call_int(
@@ -405,51 +530,45 @@ class TellStickController:
                     )
                     or ""
                 )
-                house = (
-                    await self._call_str(
-                        "tdGetDeviceParameter",
-                        [
-                            _encode_int(device_id),
-                            _encode_string("house"),
-                            _encode_string(""),
-                        ],
+                params: dict[str, str] = {}
+                for param_name in ("house", "unit", "code"):
+                    params[param_name] = (
+                        await self._call_str(
+                            "tdGetDeviceParameter",
+                            [
+                                _encode_int(device_id),
+                                _encode_string(param_name),
+                                _encode_string(""),
+                            ],
+                        )
+                        or ""
                     )
-                    or ""
-                )
-                unit = (
-                    await self._call_str(
-                        "tdGetDeviceParameter",
-                        [
-                            _encode_int(device_id),
-                            _encode_string("unit"),
-                            _encode_string(""),
-                        ],
-                    )
-                    or ""
-                )
-                code = (
-                    await self._call_str(
-                        "tdGetDeviceParameter",
-                        [
-                            _encode_int(device_id),
-                            _encode_string("code"),
-                            _encode_string(""),
-                        ],
-                    )
-                    or ""
-                )
                 devices.append(
                     {
                         "id": device_id,
                         "protocol": protocol.lower(),
-                        "house": house,
-                        "unit": unit,
-                        "code": code,
+                        "house": params["house"],
+                        "unit": params["unit"],
+                        "code": params["code"],
+                        "params": params,
                     }
                 )
             except Exception:  # noqa: BLE001
+                complete = False
                 continue
-        return devices
+        return devices, complete
+
+    async def _get_device_parameter(self, device_id: int, name: str) -> str:
+        """Read one device parameter and remember it on the cached device."""
+        value = await self._call_str(
+            "tdGetDeviceParameter",
+            [_encode_int(device_id), _encode_string(name), _encode_string("")],
+        ) or ""
+        for dev in self._device_cache or []:
+            if dev["id"] == device_id:
+                dev["params"][name] = value
+                break
+        return value
 
     async def get_device_name_model(self, device_id: int) -> tuple[str, str]:
         """Return (name, model) for a telldusd device ID.
@@ -492,20 +611,26 @@ class TellStickController:
         model: str,
         parameters: dict[str, str],
     ) -> int:
-        """Find an existing telldusd device by protocol/parameters or create it."""
+        """Find an existing telldusd device by protocol/parameters or create it.
+
+        Parameters are compared against the cached registry, so registering a
+        long device list does not re-read every device's parameters once per
+        stored device (issue #133).  A parameter the cached entry does not know
+        yet is read once from telldusd and remembered on that entry.
+        """
+        wanted = {key: str(value) for key, value in parameters.items()}
         for dev in await self.list_devices():
             if dev["protocol"] != protocol.lower():
                 continue
-            for key, value in parameters.items():
-                current = await self._call_str(
-                    "tdGetDeviceParameter",
-                    [_encode_int(dev["id"]), _encode_string(key), _encode_string("")],
-                )
-                if (current or "") != str(value):
+            for key, value in wanted.items():
+                current = dev["params"].get(key)
+                if current is None:
+                    current = await self._get_device_parameter(dev["id"], key)
+                if current != value:
                     break
             else:
                 return dev["id"]
-        return await self.add_device(name, protocol, model, parameters)
+        return await self.add_device(name, protocol, model, wanted)
 
     async def _call_int(self, function: str, args: list[str]) -> int:
         """Send a command via a one-shot TCP connection, return int result."""
