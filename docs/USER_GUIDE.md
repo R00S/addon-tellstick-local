@@ -106,8 +106,8 @@ Release notes for each version are in the app's **Changelog** tab in HAOS.
 > ConfigSubentryFlow API introduced in HA 2025.2. Older HA versions still work
 > for auto-add and discovery — only the manual "Add device" button requires 2025.2+.
 
-No HACS required — the integration is bundled inside the app and installs itself
-automatically.
+No separate download is required — the integration is bundled inside the app and
+installs itself automatically.
 
 ---
 
@@ -267,6 +267,13 @@ need to be taught a code before they respond.
 > **TellStick Net (v1):** sends the same pulse trains from v3.4.0.0, but that path is
 > untested. **ZNet / Net v2:** cannot send them at all.
 > See [Section 16](#16-known-limitations) for details.
+
+> **Home Assistant's own Add device button is a different button.** The
+> **Add device** button on the **Devices** page (Settings → Devices & services →
+> Devices) opens Home Assistant's global *Add device or integration* dialog.
+> Picking TellStick Local there starts a **new TellStick Local entry**, not a
+> device in this one. To add a 433 MHz device to an entry you already have, use
+> the **Add device** button on the integration card (step 2 above).
 
 ### 5.3 Kjell & Company / Tuya-MOES curtain motor (Duo only)
 
@@ -520,7 +527,7 @@ it (§18).
 | **KAKU** / KlikAanKlikUit outlets, dimmers, bells | this project's own KlikAanKlikUit entries, **or** Home Assistant's KlikAanKlikUit (2026.7+) | Yes — either route; KAKU is arctech |
 | **Novy Cooker Hood** | Novy Cooker Hood (built into Home Assistant 2026.5+) | Yes, on a Duo or Net v1 |
 | **Honeywell String Lights** | Honeywell String Lights (built into Home Assistant 2026.5+) | Yes, on a Duo or Net v1 |
-| **Somfy RTS** blinds and shutters | Somfy RTS (HACS custom integration) | **No** — 433.42 MHz, outside the TellStick crystal |
+| **Somfy RTS** blinds and shutters | Somfy RTS (Marketplace custom integration) | **No** — 433.42 MHz, outside the TellStick crystal |
 
 Only a **TellStick Duo** or an original **TellStick Net (v1)** appears in those
 transmitter lists. A Net v2 / ZNet never does (its firmware cannot replay raw
@@ -601,10 +608,10 @@ advertises 433.79–434.05 MHz and is never offered to a Somfy RTS device
 integration (§18). It also carries a rolling code, which the device integration
 has to own and advance — another reason it cannot live in a replay path.
 
-1. Install **Somfy RTS** from HACS: HACS → ⋮ → **Custom repositories** →
-   `https://github.com/MrAdam/somfy-rts`, category *Integration* → install →
-   restart Home Assistant. (Home Assistant 2026.5+; it is a third-party
-   integration maintained outside this project.)
+1. Install **Somfy RTS** from the Marketplace as a custom repository:
+   `https://github.com/MrAdam/somfy-rts`, category *Integration*, then restart
+   Home Assistant. (Home Assistant 2026.5+; it is a third-party integration
+   maintained outside this project.)
 2. Provide a 433.42 MHz transmitter: an ESP32 with a CC1101 module configured as
    an ESPHome `radio_frequency` transmitter, as in the integration's
    `docs/rf_proxy.yaml`. The ESP32 must also be able to hear the remote for the
@@ -976,6 +983,14 @@ The report is saved to `config/tellstick_local_debug.txt`. For each TellStick Ne
 entry it includes **Last packet received** (when, how long ago, and how many packets) —
 this shows whether a unit is receiving anything at all, even when its connection
 status shows OK.
+
+### The Health dialog
+
+**Settings → Devices & services → TellStick Local → Health** shows this entry's
+setup state and the last connection error. Since 4.0.1.0 a TellStick that is not
+reachable yet is shown as *retrying* instead of a permanent failure, and Home
+Assistant tries again with backoff. Use the dialog's issue link when the problem
+needs a bug report.
 
 ### App log
 

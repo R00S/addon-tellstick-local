@@ -28,7 +28,7 @@ from homeassistant.config_entries import (
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
@@ -965,10 +965,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         try:
             await asyncio.wait_for(controller.connect(), timeout=10)
         except (asyncio.TimeoutError, OSError) as err:
-            _LOGGER.error(
-                "Cannot connect to TellStick Net at %s: %s", host, err
-            )
-            return False
+            raise ConfigEntryNotReady(
+                f"Cannot connect to TellStick Net at {host}: {err}"
+            ) from err
 
         # For Net, populate device_id_map with device parameter dicts.
         # The Net controller has no telldusd registry; commands are sent
@@ -1033,10 +1032,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         try:
             await asyncio.wait_for(controller.connect(), timeout=10)
         except (asyncio.TimeoutError, OSError) as err:
-            _LOGGER.error(
-                "Cannot connect to TellStick daemon at %s: %s", host, err
-            )
-            return False
+            raise ConfigEntryNotReady(
+                f"Cannot connect to TellStick daemon at {host}: {err}"
+            ) from err
 
         # Re-register stored devices with telldusd.  telldusd's device list is
         # ephemeral (reset when the app container restarts), so we must do this

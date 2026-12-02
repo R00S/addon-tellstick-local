@@ -208,8 +208,8 @@ rest of Home Assistant.
 > ConfigSubentryFlow API introduced in HA 2025.2. Older HA versions still work
 > for auto-add and discovery — only the manual "Add device" button requires 2025.2+.
 
-No HACS required — the integration is bundled inside the app and installs itself
-automatically.
+No separate download is required — the integration is bundled inside the app and
+installs itself automatically.
 
 ---
 
@@ -569,7 +569,8 @@ Full details, limits and the splitting caveat:
 ### Devices whose protocol Home Assistant already owns
 
 Four device families are deliberately **not** device types here. Home Assistant
-(or, for Somfy, HACS) already implements the protocol, and this project supplies
+(or, for Somfy, a Marketplace integration) already implements the protocol, and
+this project supplies
 the radio — you install that integration and point it at your TellStick:
 
 | Your device | What to install | What you enter |
@@ -577,7 +578,7 @@ the radio — you install that integration and point it at your TellStick:
 | **KAKU** / KlikAanKlikUit outlets, dimmers, bells | nothing — use this project's *KlikAanKlikUit* entries, **or** the built-in **KlikAanKlikUit** (2026.7+) | house + unit, or Device ID + Channel + Group |
 | **Novy Cooker Hood** | built-in **Novy Cooker Hood** (2026.5+) | the hood's pairing code (1–10) |
 | **Honeywell String Lights** | built-in **Honeywell String Lights** (2026.5+) | nothing else — codes are built in |
-| **Somfy RTS** blinds and shutters | **Somfy RTS** from HACS (`MrAdam/somfy-rts`) | a 433.42 MHz ESP32 + CC1101, plus the remote's address and rolling code |
+| **Somfy RTS** blinds and shutters | **Somfy RTS** from the Marketplace (`MrAdam/somfy-rts`) | a 433.42 MHz ESP32 + CC1101, plus the remote's address and rolling code |
 
 A **Duo** or an original **Net (v1)** is what appears in those transmitter lists;
 Net v2 / ZNet and mirror entries never do (§18). Somfy RTS is the exception that

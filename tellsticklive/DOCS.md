@@ -54,7 +54,8 @@ If the host field is empty, check the app log for the line
 ## Next steps
 
 After the app starts, the **TellStick Local** integration is automatically installed
-into `/config/custom_components/`. No HACS or manual download is needed.
+into `/config/custom_components/`. No separate download or manual install is
+needed.
 
 All device management happens in the integration under **Settings → Devices & Services
 → TellStick Local**:

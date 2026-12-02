@@ -9,8 +9,10 @@
     "radio_frequency"
   ],
   "documentation": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md",
+  "issue_tracker": "https://github.com/R00S/addon-tellstick-local/issues",
   "homeassistant": "2026.5.0",
   "integration_type": "hub",
+  "categories": ["hubs_protocols"],
   "iot_class": "local_push",
   "requirements": [],
   "dhcp": [
@@ -21,5 +23,5 @@
       "macaddress": "ACCA54*"
     }
   ],
-  "version": "4.0.0.2"
+  "version": "4.0.1.0"
 }

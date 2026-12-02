@@ -1713,15 +1713,25 @@ class TellStickLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 # host-based (set by async_step_hassio / async_step_duo).
                 old_host = entry.data.get(CONF_HOST, "")
                 old_cmd = entry.data.get(CONF_COMMAND_PORT, DEFAULT_COMMAND_PORT)
+                new_unique_id = entry.unique_id
                 if entry.unique_id == f"{old_host}:{old_cmd}":
                     new_cmd = new_data.get(CONF_COMMAND_PORT, DEFAULT_COMMAND_PORT)
-                    await self.async_set_unique_id(f"{new_host}:{new_cmd}")
-                    self._abort_if_unique_id_configured(
-                        updates={CONF_HOST: new_host}
+                    new_unique_id = f"{new_host}:{new_cmd}"
+                    existing = (
+                        self.hass.config_entries.async_entry_for_domain_unique_id(
+                            self.handler, new_unique_id
+                        )
                     )
-                return self.async_update_reload_and_abort(
-                    entry, data=new_data, reason="reconfigure_successful"
+                    if existing is not None and existing.entry_id != entry.entry_id:
+                        return self.async_abort(reason="already_configured")
+                # Update the entry and reload it explicitly. The entry has an
+                # update listener for options that do not need a reload, so
+                # async_update_reload_and_abort would log a deprecation warning.
+                self.hass.config_entries.async_update_entry(
+                    entry, data=new_data, unique_id=new_unique_id
                 )
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return self.async_abort(reason="reconfigure_successful")
 
         current_host = entry.data.get(CONF_HOST, "")
         if backend == BACKEND_DUO:

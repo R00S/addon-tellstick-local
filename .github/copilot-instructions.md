@@ -120,10 +120,9 @@ time. **Do not change `config.yaml` version away from `dev`** — it will break 
 
 **Always increment `manifest.json` → `"version"` when making any code change.**
 
-HACS and Home Assistant use the integration version to detect updates. If the version
+Home Assistant uses the integration version to detect updates. If the version
 does not change, users will silently receive the old cached integration — Home
-Assistant will not reload it, HACS will not prompt for an update, and browsers will
-not re-fetch any frontend assets. This has caused multiple silent broken releases in
+Assistant will not reload it and browsers will not re-fetch any frontend assets. This has caused multiple silent broken releases in
 similar projects.
 
 ```
@@ -195,10 +194,11 @@ A Docker container managed by the HAOS Supervisor that:
 
 **How to install:** HAOS Settings → Apps → three-dot menu → Add custom repository
 → `https://github.com/R00S/addon-tellstick-local` → category **App**.
-**Not installed via HACS.**
+**Not installed from the Marketplace.**
 
 The app also **automatically installs the companion integration** by copying it to
-`/config/custom_components/tellstick_local/` at startup — no HACS step needed.
+`/config/custom_components/tellstick_local/` at startup — no Marketplace step
+needed.
 
 ### Component 2 — HA Custom Integration (`custom_components/tellstick_local/`)
 
@@ -214,7 +214,7 @@ A Home Assistant integration that runs inside the HA Core Python process:
 **How to install:** Automatically — the app copies it to `/config/custom_components/`
 at startup. The Supervisor then fires a discovery notification: "New device found:
 TellStick Local — Set up?" and the user clicks through the one-screen confirm flow.
-**HACS is not required.** (HACS can still be used optionally for update management.)
+**The Marketplace is not required.**
 **Not installed via the Supervisor Apps store.**
 
 ### Why you need both — and why they can't be merged
@@ -597,8 +597,9 @@ Testing is manual on real HAOS with TellStick hardware:
    (`.github/workflows/create-test-release.yaml`)
 2. Install the **HAOS app** from this repository:
    HAOS Settings → Apps → Add custom repository → category **App**
-3. Install the **integration** via HACS:
-   HACS → Add custom repository → category **Integration** → install the test version
+3. Install the **integration** from the Marketplace: add the custom repository
+   `https://github.com/R00S/addon-tellstick-local`, category *Integration*, and
+   install the test version
 4. Restart Home Assistant
 5. Add the **TellStick Local** integration via Settings → Devices & Services
 6. Enable **Automatically add new devices** in the integration options
@@ -610,7 +611,7 @@ Testing is manual on real HAOS with TellStick hardware:
 
 1. ❌ Editing the integration without checking the actual `client.py` framing first
 2. ❌ Changing `const.py` event type IDs without verifying against telldusd source
-3. ❌ Forgetting to bump `manifest.json` version — HACS/HA won't detect the update and will silently keep the old cached version. AND ❌ Bumping `config.yaml` version away from `dev` — it must stay `dev` on branches (linter enforced)
+3. ❌ Forgetting to bump `manifest.json` version — HA won't detect the update and will silently keep the old cached version. AND ❌ Bumping `config.yaml` version away from `dev` — it must stay `dev` on branches (linter enforced)
 4. ❌ Using deprecated HA APIs — check HA 2024.1+ compatibility
 5. ❌ Adding Telldus Live / cloud dependencies — this is intentionally local-only
 6. ❌ **FABRICATING method/property names instead of reading the source code** (see below)
@@ -840,8 +841,8 @@ TellStick Duo USB
                      │ TCP  (host: app slug, ports 50800/50801)
                      ▼
 ┌─────────────────────────────────────────────────┐
-│  HA Integration  (custom_components/            │  ← Install via HACS
-│                   tellstick_local/)             │     custom repository
+│  HA Integration  (custom_components/            │  ← Install from the
+│                   tellstick_local/)             │     Marketplace
 │  Pure asyncio, zero native dependencies         │
 │  • Config flow (Supervisor auto-offer on start) │
 │  • Receives raw RF events → auto-adds entities  │
@@ -916,10 +917,10 @@ Apache 2.0 license. Update `NOTICE`.
 ### Development Workflow
 
 - `main` for stable releases; feature branches for new development
-- **Bump `manifest.json` version on every code change** — HACS and HA use it to
-  detect updates; browsers cache old versions if it doesn't change
+- **Bump `manifest.json` version on every code change** — Home Assistant uses it
+  to detect updates; browsers cache old versions if it doesn't change
 - `tellsticklive/config.yaml` version stays `dev` on all branches (linter rule)
-- Use **Create Test Release** workflow for prerelease HACS testing
+- Use **Create Test Release** workflow for prerelease testing
 - CI: yamllint, shellcheck, hadolint, pyflakes, Prettier, zizmor on every push
 
 ---
@@ -928,8 +929,9 @@ Apache 2.0 license. Update `NOTICE`.
 
 You have access to the ha-dev-platform orchestrator via MCP. Use these tools for testing:
 
-- **`create_test_release(repo, branch, version_bump)`** — Create a pre-release for HACS testing.
-- **`deploy_to_ha(repo, version)`** — Install via HACS, restart HA, verify integration loads.
+- **`create_test_release(repo, branch, version_bump)`** — Create a pre-release for testing.
+- **`deploy_to_ha(repo, version)`** — Install from the Marketplace, restart HA, verify
+  the integration loads.
 - **`run_tests(scenarios_yaml)`** — Execute test scenarios (pass YAML from `tests/ha-tests-integration.yaml`). The file exists at `tests/ha-tests-integration.yaml`.
 - **`get_ha_logs(domain, since_minutes)`** — Get filtered error logs when debugging failures.
 - **`reset_ha_environment(domain)`** — Remove integration and restart to clean state.
@@ -939,7 +941,7 @@ You have access to the ha-dev-platform orchestrator via MCP. Use these tools for
 When asked to test or when you need to verify changes:
 
 1. Create a test release from the current branch.
-2. Deploy to the dev HA instance via HACS.
+2. Deploy to the dev HA instance from the Marketplace.
 3. Run the test scenarios.
 4. If tests fail, check logs and fix the code.
 5. Repeat until all tests pass.

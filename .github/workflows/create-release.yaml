@@ -129,7 +129,7 @@ jobs:
           3. Find **TellStick Local** and install it
           4. Start the app — it will automatically copy the integration into your HA config
           5. Accept the **"New device found: TellStick Local — Set up?"** notification
-          6. No HACS install needed — the integration is bundled in the app
+                     6. No separate install needed — the integration is bundled in the app
 
           ## What's Included
 
