@@ -106,3 +106,30 @@ deleted again, leaving the registry as it was.
 
 - The Health dialog and the global Add device dialog were not rendered; there
 is no Home Assistant frontend in this workspace.
+
+## 4.0.1.2 — quiet the Health dialog
+
+**Branch:** `main` · **Date:** 2026-12-02
+
+### What ships
+
+- **RF receivers that start late are debug, not warnings.** The listener
+  retries every 10 seconds; a provider that sets up after this hub (the SDR
+  receiver entry) is not in `radio_frequency` on the first attempts. Those
+  attempts now log at debug, keeping the entry's 2026.12 Health dialog clean.
+  A receiver still missing after `SUBSCRIBE_WARN_ATTEMPTS` (6 attempts, about
+  a minute) produces one warning with the traceback and keeps retrying; the
+  count resets on success, so a receiver that disappears later is reported
+  again.
+- **PoC service registration logs at info.** The three `poc_*` services are
+  always registered; the Health dialog counts recent warnings, so the
+  registration lines no longer add to that count. The services themselves are
+  unchanged.
+
+### Verified
+
+- `tests/test_ha_integration.py` passes all 7 tests. pyflakes reports only
+  the pre-existing `CONF_DEVICE_ENCODING` import in `rf_transport.py`, which
+  carries `# noqa: F401` and is kept for the mirrored dict shape.
+- Source and `tellsticklive/rootfs/usr/share/tellstick_local/` are identical;
+  `tellsticklive/config.yaml` is untouched.

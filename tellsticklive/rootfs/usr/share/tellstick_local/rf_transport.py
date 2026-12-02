@@ -430,6 +430,11 @@ class RfReceiverListener:
     #: close together are the same physical press.
     DEDUPE_SECONDS = 0.4
 
+    #: Retries happen every 10 seconds.  A receiver that another integration
+    #: creates during its own startup is missing for the first few attempts;
+    #: only a receiver still missing after this many is worth a warning.
+    SUBSCRIBE_WARN_ATTEMPTS = 6
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -454,6 +459,12 @@ class RfReceiverListener:
         self._state_unsub: Callable[[], None] | None = None
         self._retry_unsub: Callable[[], None] | None = None
         self._last: dict[str, float] = {}
+        # Failed subscription attempts per receiver, and the ones already
+        # reported, so a slow provider start stays out of the log and the
+        # entry's Health dialog while a receiver that never appears still
+        # produces one warning.
+        self._subscribe_attempts: dict[str, int] = {}
+        self._subscribe_warned: set[str] = set()
         # Visible in the entry's diagnostics, so a hub that hears nothing can
         # be told apart from one that is not subscribed at all.
         self.subscribe_errors = 0
@@ -549,17 +560,36 @@ class RfReceiverListener:
                 self.hass, entity_id, self._handler(entity_id)
             )
         except Exception:  # noqa: BLE001 - the platform may not be loaded yet
-            # A silent failure here means a hub that looks configured but
-            # hears nothing, so say so where the user can see it.
+            # A provider that sets up after this hub is not in radio_frequency
+            # yet, so the first attempts fail by design and resolve on the
+            # next retry.  Keep them out of the log and the entry's Health
+            # dialog, and report only a receiver that stays missing.
             self.subscribe_errors += 1
-            _LOGGER.warning(
-                "Could not subscribe to RF receiver %s; retrying. Codes heard "
-                "on it will not reach this hub until it is subscribed",
-                entity_id,
-                exc_info=True,
-            )
+            attempts = self._subscribe_attempts.get(entity_id, 0) + 1
+            self._subscribe_attempts[entity_id] = attempts
+            if (
+                attempts >= self.SUBSCRIBE_WARN_ATTEMPTS
+                and entity_id not in self._subscribe_warned
+            ):
+                self._subscribe_warned.add(entity_id)
+                _LOGGER.warning(
+                    "Could not subscribe to RF receiver %s after %d attempts; "
+                    "still retrying. Codes heard on it will not reach this hub "
+                    "until it is subscribed",
+                    entity_id,
+                    attempts,
+                    exc_info=True,
+                )
+            else:
+                _LOGGER.debug(
+                    "RF receiver %s is not available yet (attempt %d); retrying",
+                    entity_id,
+                    attempts,
+                )
             return
         self._unsubs[entity_id] = unsub
+        self._subscribe_attempts.pop(entity_id, None)
+        self._subscribe_warned.discard(entity_id)
         _LOGGER.info("Listening on RF receiver %s", entity_id)
 
     def _handler(self, entity_id: str) -> Callable[[Any], None]:

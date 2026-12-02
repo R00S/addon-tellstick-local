@@ -1522,7 +1522,7 @@ def _register_poc_send_service(hass: HomeAssistant) -> None:
         schema=_POC_SEND_BLIND_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
-    _LOGGER.warning(
+    _LOGGER.info(
         "PoC service %s.%s registered (issue #100 blind replay, Duo only)",
         DOMAIN,
         SERVICE_POC_SEND_BLIND,
@@ -1603,7 +1603,7 @@ def _register_poc_rf_command_service(hass: HomeAssistant) -> None:
         schema=_POC_RF_COMMAND_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
-    _LOGGER.warning(
+    _LOGGER.info(
         "PoC service %s.%s registered (raw OOK through radio_frequency)",
         DOMAIN,
         SERVICE_POC_RF_COMMAND,
@@ -1660,7 +1660,7 @@ def _register_poc_sweep_service(hass: HomeAssistant) -> None:
         schema=_POC_SWEEP_BLIND_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
-    _LOGGER.warning(
+    _LOGGER.info(
         "PoC service %s.%s registered (issue #100 variant sweep, Duo only)",
         DOMAIN,
         SERVICE_POC_SWEEP_BLIND,
