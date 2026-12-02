@@ -44,9 +44,8 @@ The 4.0.0.x line is in [`main-4.0.0.x.md`](main-4.0.0.x.md).
 
 ### Not verified
 
-- The reconfigure flow was not driven end-to-end against a live entry; the
-  warning-free path is verified by reading 2026.12's `config_entries.py` and
-  by the import/flow tests, not by a running reconfigure.
+- The reconfigure flow was not driven when this section was written. It was
+  driven later on the 4.0.1.1 build (see below), which uses the same code.
 - The Health dialog and the global Add device dialog were not rendered; there
   is no Home Assistant frontend in this workspace.
 - `tellsticklive/config.yaml` is intentionally untouched: the dev channel's
@@ -82,7 +81,25 @@ the old UUID and recorder history.
 - HA 2026.12.0b5 venv: `tests/test_ha_integration.py` passes all 7 tests after
 the change, and no Python code references `deleted_devices` any more.
 
-### Not verified yet
+### Verified on the live instance
 
-- The live 4.0.1.1 build had not been installed when this section was written;
-the live log check and a device deletion are recorded separately.
+- App `4.0.1.0.20261202091329` was installed first. All three entries loaded and
+49 entities were present. Its log is what exposed the `deleted_devices`
+warning this patch removes.
+- App `4.0.1.1.20261202093244` was installed on the same HAOS instance
+(Home Assistant 2026.12.0b5). All three entries load (the Duo and its two
+mirrors), 49 entities are present, and the system log has no
+`deleted_devices` or `update listener` entry after a full restart.
+- The reconfigure flow was driven through
+`POST /api/config/config_entries/flow` with `entry_id` and the Duo's current
+host and ports. It returned `abort` / `reconfigure_successful`, the entry
+reloaded to `loaded`, and no deprecation or update-listener entry appeared.
+
+### Not verified
+
+- No device was deleted on the live instance, so the tombstone contents were
+not observed. The removal path is verified against HA's
+`async_remove_device()` source, which copies `area_id`, `labels` and
+`name_by_user` into the tombstone, and by clearing them first.
+- The Health dialog and the global Add device dialog were not rendered; there
+is no Home Assistant frontend in this workspace.
