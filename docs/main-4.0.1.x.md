@@ -266,10 +266,29 @@ that answers slower than localhost.
 - Source and `tellsticklive/rootfs/usr/share/tellstick_local/` are identical;
   `tellsticklive/config.yaml` is untouched.
 
+### Verified on the live instance
+
+- Stable **v4.0.1.4** published (tag `v4.0.1.4`, images for amd64 and
+  aarch64) and the dev channel rebuilt the same commit as
+  `4.0.1.4.20261202172204`; the amd64 HAOS instance runs that build.
+- All three entries are `loaded` after a full restart of Home Assistant
+  2026.12.0b6: the Duo primary, the ZNet mirror and the receive-only SDR
+  mirror. Diagnostics report `integration_manifest.version` 4.0.1.4 and
+  `issues: null` for all three.
+- `homeassistant.reload_config_entry` on the primary — the path that used to
+  re-register every device — returned in **0.38 s** and the entry was
+  `loaded` again after **0.58 s**. That entry has 21 devices: about 1,400
+  connections on the old path, 127 on the new one.
+- `system_log` has no entry from the integration. Two entries about
+  `/addons/…/logs` appeared only because this verification fetched the app
+  log through the Supervisor WebSocket proxy (the endpoint returns
+  `text/plain`, the proxy expects JSON); they were cleared with
+  `system_log.clear`.
+
 ### Not verified
 
 - Not reproduced on the reporter's Odroid M1 with 41 devices. The fix is
   measured as TCP connections against a local fake daemon — the quantity
   that produced the timeout — not as wall-clock time on that hardware.
-- No live Home Assistant instance was upgraded to this build as part of this
-  change; the 41-device startup was not timed on real hardware.
+- The live instance has 21 devices in the primary entry, not 41, so startup
+  was not timed at the reporter's size.
