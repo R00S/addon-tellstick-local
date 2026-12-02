@@ -107,6 +107,34 @@ deleted again, leaving the registry as it was.
 - The Health dialog and the global Add device dialog were not rendered; there
 is no Home Assistant frontend in this workspace.
 
+## 4.0.1.3 — receive-only mirror must not raise
+
+**Branch:** `main` · **Date:** 2026-12-02
+
+### What ships
+
+- **`RfController.send_raw_command()` and `send_timings()` guard a missing
+  transmitter.** An RF-backend entry with only a receiver (an SDR via
+  `rtl_tcp`, for example) is a valid mirror: it extends reception. But it
+  builds an `RfController` whose `transmitter` is `""`, and only `_send()`
+  checked for that. A Generic RF recorded code mirrored to it reached
+  `radio_frequency.async_send_command()`, which validates the entity id and
+  raised `probatio.error.Invalid: Unknown entity registry entry` — logged by
+  `async_mirror_raw_command()` as "Mirror raw command failed" with a full
+  traceback on every command.
+- **Quiet mirrors swallow every send failure.** With `quiet=True` the raw
+  send now logs at debug whatever it raises, including a transmitter entity
+  deleted after setup; a non-quiet send still re-raises, so a primary hub
+  with a broken transmitter keeps reporting the problem.
+
+### Verified
+
+- `tests/test_mirror_raw.py` gains a receiver-only `RfController` case:
+  `send_raw_command(..., quiet=True)` and `send_timings()` both return `-1`
+  and raise nothing. `tests/test_ha_integration.py` and pyflakes still pass.
+- Source and `tellsticklive/rootfs/usr/share/tellstick_local/` are identical;
+  `tellsticklive/config.yaml` is untouched.
+
 ## 4.0.1.2 — quiet the Health dialog
 
 **Branch:** `main` · **Date:** 2026-12-02

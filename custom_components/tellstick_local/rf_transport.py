@@ -284,6 +284,16 @@ class RfController:
         frequency: int = RF_TRANSMITTER_FREQUENCY,
     ) -> int:
         """Transmit true timings (repeats = total frames)."""
+        if not self.transmitter:
+            # A receive-only hub (an SDR hears and sends nothing) can still be
+            # a mirror for range, but it has no radio to send through.  The
+            # entity registry rejects an empty entity id, so say why nothing
+            # was sent instead of raising.
+            _LOGGER.debug(
+                "RF hub %s has no transmitter, so timings were not sent",
+                self.title,
+            )
+            return -1
         try:
             await async_send_timings(
                 self.hass, self.transmitter, timings, repeats, frequency
@@ -304,6 +314,22 @@ class RfController:
         Generic RF replay, Tuya curtain).  The ``P``/``R`` values in the frame
         are honoured as repeat hints; the frame's ``S`` bytes are the signal.
         """
+        if not self.transmitter:
+            # A mirror may be receiver only (an SDR hears and sends nothing),
+            # so replicating a raw frame to it goes nowhere by design.  This
+            # must not reach ``radio_frequency``: it validates the entity id
+            # and raises on an empty one.
+            if quiet:
+                _LOGGER.debug(
+                    "RF mirror %s has no transmitter; raw frame skipped",
+                    self.title,
+                )
+            else:
+                _LOGGER.warning(
+                    "RF hub %s has no transmitter, so the raw frame was not sent",
+                    self.title,
+                )
+            return -1
         pulses, _pause, repeats = parse_duo_frame(command)
         if not pulses:
             if not quiet:
@@ -311,8 +337,11 @@ class RfController:
             return -1
         try:
             await async_send_pulses(self.hass, self.transmitter, pulses, repeats)
-        except (HomeAssistantError, OSError, ValueError):
+        except Exception:  # noqa: BLE001 - a mirror is best effort
             if quiet:
+                # Includes a transmitter entity that disappeared after setup:
+                # Home Assistant raises on the stale entity id, and a mirror
+                # must not turn that into a warning on every command.
                 _LOGGER.debug(
                     "RF mirror %s could not send raw frame", self.transmitter,
                     exc_info=True,

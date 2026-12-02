@@ -25,6 +25,7 @@ from custom_components.tellstick_local.const import DOMAIN, ENTRY_MIRRORS  # noq
 from custom_components.tellstick_local.net_client import (  # noqa: E402
     TellStickNetController,
 )
+from custom_components.tellstick_local.rf_transport import RfController  # noqa: E402
 
 PASSED = 0
 FAILED = 0
@@ -140,6 +141,19 @@ except Exception as err:  # noqa: BLE001
 # ---------------------------------------------------------------------------
 # 6. API symmetry: both controllers accept the quiet keyword.
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 6. A receive-only RF hub has no transmitter: sending to it is a quiet no-op
+#    (Home Assistant rejects an empty entity id, which used to warn).
+# ---------------------------------------------------------------------------
+receiver_only = RfController(None, "", "SDR receiver")
+result = asyncio.run(receiver_only.send_raw_command(RAW, quiet=True))
+check("receiver-only mirror returns -1 for a raw frame", result == -1, repr(result))
+result = asyncio.run(receiver_only.send_timings([300, -900], 3))
+check("receiver-only mirror returns -1 for timings", result == -1, repr(result))
+
+# ---------------------------------------------------------------------------
+# 7. API symmetry: both controllers accept the quiet keyword.
+# ---------------------------------------------------------------------------
 for cls in (TellStickController, TellStickNetController):
     params = inspect.signature(cls.send_raw_command).parameters
     check(
@@ -149,7 +163,7 @@ for cls in (TellStickController, TellStickNetController):
     )
 
 # ---------------------------------------------------------------------------
-# 7. Each raw-building platform mirrors its own pulse train.
+# 8. Each raw-building platform mirrors its own pulse train.
 # ---------------------------------------------------------------------------
 for module, expected in (("switch.py", 2), ("light.py", 1), ("cover.py", 1)):
     source = (ROOT / "custom_components" / "tellstick_local" / module).read_text()

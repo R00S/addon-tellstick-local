@@ -8,6 +8,22 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.1.3
+
+Stops a warning when a receive-only hub is used as a mirror.
+
+### Fixed
+
+- **No more "Mirror raw command failed" warning.** A hub added only as an RF
+  receiver — an SDR, for example — can mirror another hub to extend range,
+  but it has no transmitter. Recorded and replayed RF codes sent to it are
+  now skipped quietly instead of raising an error in the log and the Health
+  dialog. The primary hub and other mirrors still transmit normally.
+
+### After updating
+
+Restart Home Assistant. Nothing else needs reconfiguring.
+
 ## 4.0.1.2
 
 Clears the last warnings from the 2026.12 Health dialog.
