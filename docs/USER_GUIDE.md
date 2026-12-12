@@ -992,6 +992,12 @@ reachable yet is shown as *retrying* instead of a permanent failure, and Home
 Assistant tries again with backoff. Use the dialog's issue link when the problem
 needs a bug report.
 
+The dialog lists recent warnings from this integration. Since 4.0.1.2 the
+receiver-subscribe retry and the prototype service registration no longer count
+as problems, and since 4.0.1.5 the radio frequency receiver raises no
+deprecation warning on Home Assistant 2026.12. A warning that still appears
+there is worth a report.
+
 ### App log
 
 Open **Settings → Apps → TellStick Local → Log**. Raw RF events appear in the log when

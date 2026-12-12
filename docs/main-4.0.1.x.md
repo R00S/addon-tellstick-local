@@ -328,6 +328,12 @@ recognized" and logs a deprecation warning. Older versions ignore the value.
   seeded noise train returns False; a 4-pulse train and an 868 MHz signal
   return False; the wrapper Home Assistant calls returns the same values.
 - `tests/test_rf_captures.py` still decodes all 11 real captures.
+- `tests/test_rf_timings.py`, `tests/test_rf_decode.py`,
+  `tests/test_rf_luxorparts.py` and `tests/test_radio_frequency.py` pass.
+- CI on `main` is green. The first run (`3e95557`) failed only at ShellCheck:
+  `integration.sh` used `cp -r`, whose behaviour is implementation-defined
+  (SC2336). Commit `c61dfff` changes it to `cp -R`; nothing else in that file
+  moved.
 - Source and `tellsticklive/rootfs/usr/share/tellstick_local/` are identical;
   `tellsticklive/config.yaml` is untouched (the release workflow writes it).
 
@@ -336,3 +342,37 @@ recognized" and logs a deprecation warning. Older versions ignore the value.
 - Not run on a live Home Assistant 2026.12 with a real `radio_frequency`
   receiver. The bool contract is exercised against stubbed Home Assistant
   names, and the decoding against recorded captures.
+
+## 4.0.1.6 — housekeeping pass
+
+**Branch:** `main` · **Date:** 2026-12-12
+
+Routine `CHORES.md` pass on top of 4.0.1.5. No code and no behaviour change;
+this build exists so the next test build carries a new version and the
+verification notes below can be written.
+
+### What ships
+
+- **Version:** both manifests move 4.0.1.5 → 4.0.1.6 (fourth digit only), so
+  Home Assistant reloads the integration instead of keeping the loaded copy.
+- **History:** this section, and the missing CI note in 4.0.1.5 above.
+- **User guide:** §14 *The Health dialog* now says which warnings the
+  4.0.1.2–4.0.1.5 patches removed from the dialog.
+- **Help links:** every `docs/USER_GUIDE.md#…` link in `strings.json` and
+  `translations/en.json` was checked against the guide's headings. All of them
+  resolve; nothing had to change.
+- **Mirror:** `custom_components/tellstick_local/` and
+  `tellsticklive/rootfs/usr/share/tellstick_local/` are identical.
+- `tellsticklive/config.yaml` is untouched: the release workflows write it
+  after a successful build.
+
+### Verified
+
+- Anchor check over both translation files: no missing heading. The script
+  derives anchors the way GitHub does (lowercase, punctuation removed, spaces
+  to hyphens).
+- `diff -r` between the integration and its rootfs mirror reports only the
+  untracked `__pycache__` directory.
+- Both manifests parse as JSON and name 4.0.1.6; the changelog's top heading
+  matches them.
+- Changelog lines are 80 characters or less.

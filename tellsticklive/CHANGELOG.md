@@ -8,6 +8,20 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.1.6
+
+Housekeeping on top of 4.0.1.5. Nothing works differently.
+
+### Changed behaviour
+
+- None. This build adds no new behaviour. It carries the 4.0.1.5 radio
+  receiver fix, a checked version number, an updated project history and
+  checked help links.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.1.5
 
 Keeps radio frequency receivers working with the newest Home Assistant.
