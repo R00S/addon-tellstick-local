@@ -8,6 +8,23 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.1.5
+
+Keeps radio frequency receivers working with the newest Home Assistant.
+
+### Fixed
+
+- **No deprecation warning from the radio receiver.** Home Assistant 2026.12
+  changes a radio frequency receiver's state only when a listener says the
+  signal is meant for it. This integration now answers that question: a code
+  it can decode counts as recognized even when no device uses it yet, and
+  noise is ignored. Older Home Assistant versions do not ask, and nothing
+  changes there.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.1.4
 
 Setup is much faster on installs with many devices.

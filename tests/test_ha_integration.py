@@ -157,6 +157,7 @@ async def run_tests() -> None:
         "entity",
         "switch",
         "light",
+        "rf_transport",
         "tuya_curtain",
         "sensor",
         "device_trigger",

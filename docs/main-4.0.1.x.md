@@ -294,3 +294,45 @@ that answers slower than localhost.
   that produced the timeout — not as wall-clock time on that hardware.
 - The live instance has 21 devices in the primary entry, not 41, so startup
   was not timed at the reporter's size.
+
+## 4.0.1.5 — a receiver callback says whether the frame is ours
+
+Home Assistant 2026.12 changes `radio_frequency` receiver entities (core PR
+#196465): the receiver's state updates only when a subscribed consumer says
+the signal is a frame meant for it, so unknown remotes, other devices and
+noise no longer trigger automations on that state. A consumer callback now
+returns a `bool`; one that returns `None` still works but counts as "not
+recognized" and logs a deprecation warning. Older versions ignore the value.
+
+- `rf_transport.RfReceiverListener._on_signal()` returns `bool`, and the
+  per-receiver wrapper `_handler()` passes it back to
+  `async_subscribe_receiver()`:
+  - `True` when the train decodes to an event or a sensor reading, whether
+    or not that changes state — a repeat press inside the 0.4 s dedupe
+    window, and a code no stored device claims yet, both count.
+  - `True` for a structurally valid Luxorparts frame, which the learn flow
+    keeps even when no device matches it.
+  - `False` for a train shorter than 8 pulses, a signal off 433.92 MHz OOK,
+    and a train none of the decoders name.
+- No version check: the return value is ignored before 2026.12, and the
+  callback keeps doing exactly what it did.
+- `_decode()` is unchanged, so recognition and state changes stay separate:
+  saying "ours" never creates an event by itself.
+
+### Verified
+
+- New `tests/test_rf_receiver_bool.py` loads the real `rf_transport` with the
+  few Home Assistant names it imports stubbed, and runs 12 checks, all pass:
+  a real receiver capture returns True and still raises an event; the same
+  capture inside the dedupe window returns True with no second event; a
+  seeded noise train returns False; a 4-pulse train and an 868 MHz signal
+  return False; the wrapper Home Assistant calls returns the same values.
+- `tests/test_rf_captures.py` still decodes all 11 real captures.
+- Source and `tellsticklive/rootfs/usr/share/tellstick_local/` are identical;
+  `tellsticklive/config.yaml` is untouched (the release workflow writes it).
+
+### Not verified
+
+- Not run on a live Home Assistant 2026.12 with a real `radio_frequency`
+  receiver. The bool contract is exercised against stubbed Home Assistant
+  names, and the decoding against recorded captures.

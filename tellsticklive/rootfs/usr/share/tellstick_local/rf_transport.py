@@ -453,6 +453,11 @@ class RfReceiverListener:
     state changes, and one that disappears is dropped, because Home Assistant
     replaces the entity object across a reload and a handle on the old object
     would hear nothing.
+
+    Home Assistant 2026.12 asks a consumer callback to return True when a
+    train is a frame meant for it: the receiver's state only changes then, so
+    unknown remotes and noise no longer trigger automations.  The handler
+    here returns that bool; older versions ignore the return value.
     """
 
     #: One press can be reported as several signals; identical events this
@@ -621,25 +626,36 @@ class RfReceiverListener:
         self._subscribe_warned.discard(entity_id)
         _LOGGER.info("Listening on RF receiver %s", entity_id)
 
-    def _handler(self, entity_id: str) -> Callable[[Any], None]:
-        """Return the per-receiver signal callback."""
+    def _handler(self, entity_id: str) -> Callable[[Any], bool]:
+        """Return the per-receiver signal callback.
+
+        The bool it returns is the contract Home Assistant 2026.12 added:
+        True when the train is a frame this integration recognizes.
+        """
 
         @callback
-        def _on_signal(signal: Any) -> None:
-            self._on_signal(entity_id, signal)
+        def _on_signal(signal: Any) -> bool:
+            return self._on_signal(entity_id, signal)
 
         return _on_signal
 
     # -- decoding ------------------------------------------------------
     @callback
-    def _on_signal(self, entity_id: str, signal: Any) -> None:
-        """Turn one received signal into zero or more decoded events."""
+    def _on_signal(self, entity_id: str, signal: Any) -> bool:
+        """Turn one received signal into zero or more decoded events.
+
+        Returns True when the train is a frame this integration understands,
+        even if it changes no state (a repeat press inside the dedupe window,
+        or a code no device claims yet).  Home Assistant 2026.12 uses that to
+        decide whether the receiver's state changes; a callback that returns
+        None counts as "not recognized" and logs a deprecation warning.
+        """
         self.heard += 1
         timings = list(getattr(signal, "timings", None) or [])
         if len(timings) < 8:
-            return
+            return False
         if not _on_our_band(signal):
-            return
+            return False
 
         # A structural family guess makes an otherwise anonymous capture
         # useful: "it hears my remote but names nothing" can at least say the
@@ -665,6 +681,9 @@ class RfReceiverListener:
         # before any matching: the learn flow needs the code itself, whether or
         # not a device already claims it.
         luxor_frame = decode_luxorparts_frame(timings)
+        # A structurally valid Luxorparts frame is ours even when no device
+        # claims it: the learn flow keeps the code, so it is not noise.
+        recognized = luxor_frame is not None
         if luxor_frame is not None:
             capture = {
                 "code": f"0x{int(luxor_frame['code']) << 3:x}",
@@ -687,7 +706,7 @@ class RfReceiverListener:
             _LOGGER.debug(
                 "RF receiver %s heard a code this integration cannot decode", entity_id
             )
-            return
+            return recognized
 
         now = time.monotonic()
         for raw in events:
@@ -745,6 +764,8 @@ class RfReceiverListener:
         if len(self._last) > 128:
             cutoff = now - self.DEDUPE_SECONDS
             self._last = {k: v for k, v in self._last.items() if v >= cutoff}
+        # Decoded: ours, whether or not the dedupe window dropped the event.
+        return True
 
     def _decode(self, timings: list[int]) -> tuple[list[str], list[dict[str, Any]]]:
         """Return decoded events and sensor readings for one received train."""
