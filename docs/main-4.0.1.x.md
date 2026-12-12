@@ -376,3 +376,23 @@ verification notes below can be written.
 - Both manifests parse as JSON and name 4.0.1.6; the changelog's top heading
   matches them.
 - Changelog lines are 80 characters or less.
+
+### Verified on the live instance
+
+- Test release `4.0.1.6.20261212174808` was built by `create-test-release.yaml`
+  (run 49005973589, success, amd64) and the dev-channel repository was updated
+  to it. CI on `e159388` is green.
+- The app was updated through the Supervisor API and raised
+  `restart_required`. After one Home Assistant restart, on Home Assistant
+  2026.12.2 / Home Assistant OS 18.5.rc1, all three entries are `loaded`: the
+  Duo primary, the ZNet mirror and the receive-only SDR mirror. Diagnostics
+  report `integration_manifest.version` 4.0.1.6 and `issues: []` for all
+  three, and `system_log` holds no TellStick entry.
+- The receiver callback was not exercised on air. The SDR receiver
+  (`radio_frequency.sdr_433_92_mhz_rtl_tcp_ook_receiver`) delivered 0 frames:
+  its state is stuck at 2026-12-02T15:07:56 and reloading its entry cleared a
+  recorded `[Errno 104] Connection reset by peer` but produced no frame. A
+  fineoffset frame sent through the Duo with `tellstick_local.poc_rf_command`
+  did reach the radio (the Duo transmitter's state moved to 17:57:08), but the
+  mirror's `signals_heard` stayed 0 and no sensor device was created. The bool
+  return is therefore still covered by `tests/test_rf_receiver_bool.py` only.
