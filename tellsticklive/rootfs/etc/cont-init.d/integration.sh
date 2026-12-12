@@ -27,7 +27,7 @@ fi
 
 bashio::log.info "Installing TellStick Local integration v${BUNDLED_VERSION} (was: ${INSTALLED_VERSION})..."
 mkdir -p "${DEST}"
-cp -rf "${SRC}/." "${DEST}/"
+cp -Rf "${SRC}/." "${DEST}/"
 bashio::log.info "TellStick Local integration v${BUNDLED_VERSION} installed."
 
 if [[ "${INSTALLED_VERSION}" != "none" ]]; then
