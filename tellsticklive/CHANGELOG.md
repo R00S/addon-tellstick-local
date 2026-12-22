@@ -8,6 +8,19 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.1.7
+
+Housekeeping on top of 4.0.1.6. Nothing works differently.
+
+### Changed behaviour
+
+- None. This build adds no new behaviour. It exists so the release workflow
+  can tag the next version after 4.0.1.6, which was already released.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.1.6
 
 Housekeeping on top of 4.0.1.5. Nothing works differently.

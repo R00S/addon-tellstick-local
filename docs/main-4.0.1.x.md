@@ -396,3 +396,49 @@ verification notes below can be written.
   did reach the radio (the Duo transmitter's state moved to 17:57:08), but the
   mirror's `signals_heard` stayed 0 and no sensor device was created. The bool
   return is therefore still covered by `tests/test_rf_receiver_bool.py` only.
+
+## 4.0.1.7 — housekeeping pass
+
+**Branch:** `main` · **Date:** 2026-12-22
+
+Routine housekeeping bump on top of 4.0.1.6. No code and no behaviour change;
+`main` has had no commits since the 4.0.1.6 release, and the release workflow
+needs the next version to run.
+
+### What ships
+
+- **Version:** both manifests move 4.0.1.6 → 4.0.1.7 (fourth digit only), so
+  the release workflow can tag a version after 4.0.1.6.
+- **Changelog and history:** the new `## 4.0.1.7` section and this section.
+- **Help links:** every `docs/USER_GUIDE.md#…` link in `strings.json` and
+  `translations/en.json` was checked against the guide's headings. All 16
+  unique anchors resolve, including the one ending in `ö`; nothing had to
+  change.
+- **Mirror:** `custom_components/tellstick_local/` and
+  `tellsticklive/rootfs/usr/share/tellstick_local/` are identical.
+- `tellsticklive/config.yaml` is untouched: the release workflow writes it
+  after a successful build.
+
+### Verified
+
+- Anchor check over both translation files: no missing heading. The script
+  derives anchors the way GitHub does (lowercase, punctuation removed, spaces
+  to hyphens).
+- `diff -r` between the integration and its rootfs mirror reports only the
+  untracked `__pycache__` directory.
+- Both manifests parse as JSON and name 4.0.1.7; the changelog's top heading
+  matches them.
+- The new `## 4.0.1.7` changelog section has no line over 80 characters
+  (three older lines elsewhere in the file do).
+- The `lint-changelog` and `lint-integration-versions` CI checks pass locally:
+  the top changelog heading base equals the manifest base, and both manifests
+  carry the same version.
+
+### Failed run 51035448845
+
+- "Create Stable Release" was dispatched on `main` (commit `0e1f1fd`) and
+  failed in the "Determine release version" step with "Tag v4.0.1.6 already
+  exists — bump the version first". Both manifests and the top of
+  `tellsticklive/CHANGELOG.md` still named 4.0.1.6, which was released on
+  12 Dec; `main` had no commits since. The deploy job was skipped, so no
+  images were built and `config.yaml` stayed at 4.0.1.6.
