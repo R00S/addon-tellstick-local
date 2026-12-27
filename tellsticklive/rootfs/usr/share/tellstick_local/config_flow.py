@@ -320,10 +320,10 @@ def _house_spec(widget: int) -> dict | None:
 
 
 def _house_range_text(widget: int) -> str:
-    """Return the house range helper text for a widget."""
+    """Return the house range helper text for a widget, or an empty string."""
     spec = _house_spec(widget)
-    if spec is None:
-        return "not applicable"
+    if spec is None or spec.get("type") not in ("int", "letter"):
+        return ""
     return f"{spec['min']} to {spec['max']}"
 
 
@@ -343,10 +343,11 @@ def _validate_house_code(protocol: str, widget: int, value: Any) -> list[str]:
     if spec["min"] <= house <= spec["max"]:
         return []
     errors = ["house_out_of_range"]
-    if protocol == "comen":
-        errors.append("comen_too_large")
-    elif protocol == "arctech" and widget == 8:
-        errors.append("arctech_too_large")
+    if house > spec["max"]:
+        if protocol == "comen":
+            errors.append("comen_too_large")
+        elif protocol == "arctech" and widget == 8:
+            errors.append("arctech_too_large")
     return errors
 
 
@@ -3407,12 +3408,16 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
             prefill=self._params_prefill if user_input is None else user_input,
         )
         house_spec = _house_spec(widget) or {}
+        house_range = _house_range_text(widget)
+        house_range_note = (
+            f" **House code range: {house_range}.**" if house_range else ""
+        )
         return self.async_show_form(
             step_id="params",
             data_schema=schema,
             description_placeholders={
                 "device_type": self._device_type,
-                "house_range": _house_range_text(widget),
+                "house_range_note": house_range_note,
                 "protocol": protocol,
                 "min": str(house_spec.get("min", "")),
                 "max": str(house_spec.get("max", "")),

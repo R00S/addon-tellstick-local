@@ -74,9 +74,8 @@ def run_tests() -> None:
         report(f"arctech self-learning accepts {code}", result == [], str(result))
 
     report(
-        "comen rejects 0 with generic then comen hint",
-        _validate_house_code("comen", 17, 0)
-        == ["house_out_of_range", "comen_too_large"],
+        "comen rejects 0 with generic message only",
+        _validate_house_code("comen", 17, 0) == ["house_out_of_range"],
     )
     report(
         "comen rejects 16777216 with generic then comen hint",
@@ -84,14 +83,18 @@ def run_tests() -> None:
         == ["house_out_of_range", "comen_too_large"],
     )
     report(
-        "arctech rejects 0 with generic then arctech hint",
-        _validate_house_code("arctech", 8, 0)
-        == ["house_out_of_range", "arctech_too_large"],
+        "arctech rejects 0 with generic message only",
+        _validate_house_code("arctech", 8, 0) == ["house_out_of_range"],
     )
     report(
         "arctech rejects 67108864 with generic then arctech hint",
         _validate_house_code("arctech", 8, 67108864)
         == ["house_out_of_range", "arctech_too_large"],
+    )
+    report(
+        "below-minimum code has no protocol hint",
+        _validate_house_code("everflourish", 11, -1)
+        == ["house_out_of_range"],
     )
 
     # ---------------------------------------------------------------
@@ -142,6 +145,15 @@ def run_tests() -> None:
         _house_range_text(11) == "0 to 16383",
         _house_range_text(11),
     )
+    report(
+        "widgets without a numeric or letter house field have no range text",
+        _house_range_text(2) == ""
+        and _house_range_text(6) == ""
+        and _house_range_text(13) == ""
+        and _house_range_text(20) == "",
+        f"2={_house_range_text(2)!r} 6={_house_range_text(6)!r} "
+        f"13={_house_range_text(13)!r} 20={_house_range_text(20)!r}",
+    )
 
     # ---------------------------------------------------------------
     # Test 3: House field is a number box (AC10-AC11)
@@ -176,7 +188,9 @@ def run_tests() -> None:
     # ---------------------------------------------------------------
     print("\n=== Test 3b: Shared parameter step ===")
 
-    def run_params(protocol: str, widget: int, user_input: dict) -> dict:
+    def run_params(
+        protocol: str, widget: int, user_input: dict | None
+    ) -> dict:
         flow = object.__new__(TellStickLocalAddDeviceFlow)
         flow._widget_id = widget
         flow._device_type = "test"
@@ -216,7 +230,8 @@ def run_tests() -> None:
         placeholders["protocol"] == "comen"
         and placeholders["min"] == "1"
         and placeholders["max"] == "16777215"
-        and placeholders["house_range"] == "1 to 16777215",
+        and placeholders["house_range_note"]
+        == " **House code range: 1 to 16777215.**",
         str(placeholders),
     )
     report("comen rejected code is not stored", not result["accepted"])
@@ -250,6 +265,28 @@ def run_tests() -> None:
         str(result.get("accepted")),
     )
 
+    result = run_params("comen", 17, None)
+    report(
+        "comen form shows the house range sentence",
+        result["description_placeholders"]["house_range_note"]
+        == " **House code range: 1 to 16777215.**",
+        str(result["description_placeholders"]),
+    )
+
+    result = run_params("yidong", 13, None)
+    report(
+        "form without a house field omits the range sentence",
+        result["description_placeholders"]["house_range_note"] == "",
+        str(result["description_placeholders"]),
+    )
+
+    result = run_params("brateck", 6, None)
+    report(
+        "form with a string house field omits the range sentence",
+        result["description_placeholders"]["house_range_note"] == "",
+        str(result["description_placeholders"]),
+    )
+
     # ---------------------------------------------------------------
     # Test 4: Translation keys and wording (AC5, AC11)
     # ---------------------------------------------------------------
@@ -277,8 +314,8 @@ def run_tests() -> None:
         "comen_too_large": (
             "This house code is above the range for Comen (1 to 16777215). "
             "Codes above that usually belong to arctech self-learning. "
-            "Add the device with the arctech self-learning protocol "
-            "(TellStick native, unit-1 fix) and enter the same code."
+            "Add the device with the arctech self-learning protocol and "
+            "enter the same code."
         ),
         "arctech_too_large": (
             "This house code is above the range for arctech self-learning "
@@ -297,10 +334,18 @@ def run_tests() -> None:
             data["config_subentries"]["device"]["step"]["params"]["description"]
         )
         report(
-            f"{label} params description shows the house range",
-            "{house_range}" in description
+            f"{label} params description adds the house range conditionally",
+            "{house_range_note}" in description
+            and "House code range" not in description
             and "number box" in description
             and "Numeric fields are sliders" not in description,
+        )
+        report(
+            f"{label} hints do not name a backend",
+            "TellStick native" not in errors["comen_too_large"]
+            and "unit-1 fix" not in errors["comen_too_large"]
+            and "TellStick native" not in errors["arctech_too_large"]
+            and "unit-1 fix" not in errors["arctech_too_large"],
         )
 
     # ---------------------------------------------------------------
