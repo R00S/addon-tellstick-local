@@ -8,6 +8,33 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.1.8
+
+House codes are checked against the selected protocol, with plain messages
+and guidance for Telldus Live codes.
+
+### Fixed
+
+- **Clear message for an out-of-range house code.** The form no longer
+  shows the raw "Value ... is too large" text. It names the protocol and its
+  range, and tells you what to try next.
+- **Comen hint.** A code above 16777215 shows a hint that codes above that
+  usually belong to arctech self-learning, and how to add the device.
+- **Arctech hint.** A code above 67108863 shows a hint to check the code
+  from Telldus Live.
+
+### Changed behaviour
+
+- **House code is a number box.** It accepts 1 to 999999999 and shows the
+  valid range for the selected protocol. Unit and other numeric fields stay
+  as sliders.
+- **User guide.** Section 16 lists the house range for every protocol and
+  section 17 explains what to do with a Telldus Live code that is too large.
+
+### After updating
+
+Restart Home Assistant. Existing devices and codes are unchanged.
+
 ## 4.0.1.7
 
 Housekeeping on top of 4.0.1.6. Nothing works differently.

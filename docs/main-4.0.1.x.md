@@ -442,3 +442,57 @@ needs the next version to run.
   `tellsticklive/CHANGELOG.md` still named 4.0.1.6, which was released on
   12 Dec; `main` had no commits since. The deploy job was skipped, so no
   images were built and `config.yaml` stayed at 4.0.1.6.
+
+## 4.0.1.8 — house code range validation (issue #136)
+
+**Branch:** `fix/issue-136-house-code-range` · **Date:** 2026-12-27
+
+### What ships
+
+- **Cause:** the house `NumberSelector` capped each protocol in the form
+  before `async_step_params()` ran. A comen code above 16777215 therefore
+  showed the raw voluptuous text `Value XXXXXXXX.0 is too large` and gave no
+  hint that the code fits arctech self-learning.
+- **House field:** a number box, min 1, max 999999999, step 1. Unit and other
+  numeric fields stay sliders. The parameter description shows the house range
+  for the selected protocol and no longer says "sliders" for the house code.
+- **Shared validation:** `_validate_house_code()` in `config_flow.py` checks
+  the submitted house code against the real `min`/`max` from `WIDGET_PARAMS`.
+  All five manual add flows (`by_brand`, `by_protocol`, `by_protocol_raw`,
+  `by_protocol_native`, `by_protocol_native_nofix`) reach it through
+  `async_step_params()`; no second check was added.
+- **Messages:** the generic `house_out_of_range` names the protocol and its
+  range. `comen_too_large` and `arctech_too_large` follow as hints for comen
+  and arctech self-learning (widget 8). The generic message appears under the
+  house field first, then the hint at the bottom of the form. No device is
+  stored when a code is rejected.
+- **Texts and docs:** new keys in `strings.json` and `translations/en.json`
+  plus the rootfs mirrors; `docs/USER_GUIDE.md` §5.2, §16 (house code ranges
+  and the ZNet dimmer limit) and §17 (Telldus Live migration).
+- **Version:** both manifests move 4.0.1.7 → 4.0.1.8; new top
+  `tellsticklive/CHANGELOG.md` section. `tellsticklive/config.yaml` is
+  untouched.
+- **Commits in one PR:** code, texts and tests; user guide; release prep.
+  R8 prefers three PRs and allows one PR when Buffy asks for one; this request
+  asked for one PR, with the release bump in its own commit.
+
+### Verified
+
+- `python3 tests/test_house_code_validation.py`: all checks pass, including
+  boundaries, WIDGET_PARAMS ranges, number box config, translation keys,
+  user guide anchors, comen transform and rootfs mirror equality.
+- `pyflakes` on the changed Python files.
+- JSON parse of `strings.json`, `translations/en.json`, both manifests and
+  the rootfs mirrors; mirror `diff`.
+- Changelog line length check (new 4.0.1.8 section) and the
+  `lint-changelog` / `lint-integration-versions` comparisons locally.
+
+### Not verified
+
+- `python tests/test_ha_integration.py` needs a Home Assistant build with
+  `homeassistant.components.radio_frequency` (2026.5+). The local Python 3.12
+  environment can install only Home Assistant 2025.1.4, so the run stops at
+  import before reaching these changes.
+- Real ZNet hardware: 53656497, 56992275 and 24120058 as arctech
+  self-learning are not verified here; test on the dev build with the
+  reporter.
