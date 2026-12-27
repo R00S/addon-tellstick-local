@@ -211,14 +211,16 @@ need to be taught a code before they respond.
    - **Add by brand** — browse supported brands (e.g. "Nexa — Self-learning on/off")
    - **Add by protocol** — pick directly by protocol name (useful if your brand is not listed)
 4. Pick your device type and enter a name, then click **Submit**
-5. Set the house code, unit code and any other numeric parameter with the
-   **sliders**, and pick letter house codes (A–P) from the **list**. They start
-   on the **first free code** — the first house/unit combination no device on
-   that protocol uses yet — so a new device never collides with an old one by
-   accident. Click **Submit**
+5. Set the house code in the **number box**, the unit code and any other
+   numeric parameter with the **sliders**, and pick letter house codes (A–P)
+   from the **list**. They start on the **first free code** — the first
+   house/unit combination no device on that protocol uses yet — so a new device
+   never collides with an old one by accident. The allowed house range depends
+   on the selected protocol (see [House code ranges](#house-code-ranges)).
+   Click **Submit**
 6. If the code you picked is already used by another device, a warning lists
    the device(s) it would also trigger and offers **Change the code** (back to
-   the sliders, keeping your values) or **Add it anyway**, which adds a second,
+   the form, keeping your values) or **Add it anyway**, which adds a second,
    separate device on that code
 7. Put the receiver in **learn mode** (hold its button until it blinks)
 8. HA sends the pairing signal — the receiver learns the code and blinks confirmation
@@ -1119,11 +1121,49 @@ pairs), so the hint names both rather than pretending to know which chip sent
 it. It is a name for what was heard, never a decoder: no code is added or
 replayed from it.
 
+### House code ranges
+
+Each protocol limits the house code it accepts. The add-device form shows the
+range for the selected protocol, and rejects a code outside it with a plain
+message. This is a protocol limit, not a bug.
+
+| Device type / protocol | House code range |
+| ---------------------- | ---------------- |
+| comen (Anslut / Jula), self-learning on/off | 1 to 16777215 |
+| arctech self-learning switch and dimmer | 1 to 67108863 |
+| arctech code switch, waveman, x10, arctech bell | letter A to P |
+| risingsun code switch (Kjell & Company) | 1 to 4 |
+| risingsun code switch (GAO) | 1 to 4 |
+| risingsun self-learning (Conrad, Otio) | 1 to 33554432 |
+| everflourish self-learning (GAO) | 0 to 16383 |
+| upm self-learning | 0 to 4095 |
+| silvanchip ecosavers and KP100 | 1 to 1048575 |
+| hasta blinds (v1 and v2, Rollertrol) | 1 to 65536 |
+| kangtai self-learning (Clas Ohlson, Net/ZNet only) | 1 to 65535 |
+| sartano and fuhaote code switch | 10-digit 0/1 code, no numeric house |
+| ikea Koppla | system 1 to 16, no numeric house |
+| brateck blinds / projector screen | 8-character 0/-/1 code |
+| yidong (Goobay) | unit only, no house code |
+| Luxorparts pair devices | pair number 1 to 24 (beta) or 1 to 280 (experimental) |
+
+A code above the selected protocol's range is rejected, so it is never stored
+on the wrong protocol. A code above the comen limit of 16777215 often belongs
+to **arctech self-learning** instead. Add the device with the **arctech
+self-learning** protocol (switch or dimmer) and enter the same code — see
+[Section 17](#17-migrating-from-the-old-add-on-with-telldus-live).
+
+This range limit is separate from the hardware limits below. On **ZNet / Net
+v2** an arctech self-learning dimmer can be added and switched on and off, but
+it only reaches full brightness; real dimming needs a **Duo** (or **Net v1**).
+
 ### Arctech dimmers on ZNet / Net v2 — full brightness only
 
 The **ZNet / TellStick Net v2** Python firmware cannot perform variable-brightness
 dimming for arctech `selflearning-dimmer` devices: the level is ignored, so any
 brightness above 0 goes to full brightness while turning off works normally.
+An arctech self-learning dimmer with a house code up to 67108863 can be added
+and switched on and off on ZNet / Net v2, but it only reaches full brightness.
+Real dimming needs a **TellStick Duo** (or an original **TellStick Net v1**).
 
 An original **TellStick Net (v1, C firmware)** *can* dim — since v3.3.3.1 those
 dimmer frames are sent as raw pulse bytes, and the brightness slider works. If a
@@ -1275,6 +1315,20 @@ If you were using the previous TellStick add-on that required a Telldus Live acc
 2. Remove `tellstick:` and any `platform: tellstick` entries from `configuration.yaml`
 3. Restart HA — accept the new integration setup prompt
 4. Re-pair devices using automatic add or the teach flow
+
+To bring over a device that already works with Telldus Live:
+
+1. In Telldus Live, find the **protocol**, **house code** and **unit** for the
+   device.
+2. In TellStick Local, add the device and pick the same protocol. Enter the
+   same house and unit.
+3. If the house code is too large for that protocol, the form shows the range
+   for the selected protocol. Use the message and the table in
+   [Section 16](#house-code-ranges) to pick the right alternative — for example
+   an **arctech self-learning** switch or dimmer for a code above the comen
+   limit of 16777215.
+4. A device keeps its old code in Telldus Live. The two systems do not change
+   each other, so the old setup continues to work while you test the new one.
 
 > **Why no migration of old devices?** The old YAML-based integration stored device
 > configurations in `configuration.yaml`. The new integration uses HA's config entry
