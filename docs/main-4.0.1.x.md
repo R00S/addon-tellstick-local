@@ -496,3 +496,18 @@ needs the next version to run.
 - Real ZNet hardware: 53656497, 56992275 and 24120058 as arctech
   self-learning are not verified here; test on the dev build with the
   reporter.
+
+### Review round 1 (2026-12-27)
+
+Reviewer passed AC1–AC24; AC25 not run (no hardware). Three findings fixed:
+
+- **F2:** the comen hint no longer names "(TellStick native, unit-1 fix)";
+  it says "Add the device with the arctech self-learning protocol and enter
+  the same code." The arctech hint is unchanged and backend-neutral.
+- **F3:** the comen and arctech hints now appear only when the code is above
+  the protocol max. A code below the minimum shows only the generic
+  `house_out_of_range` message.
+- **F4:** the range sentence is shown only when the widget has a numeric or
+  letter house field. `_house_range_text()` returns an empty string instead
+  of a hard-coded "not applicable", and the params description adds the
+  sentence through `{house_range_note}` only when there is one.
