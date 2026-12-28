@@ -3412,11 +3412,20 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
         house_range_note = (
             f" **House code range: {house_range}.**" if house_range else ""
         )
+        house_box_note = (
+            " The house code is a number box, other numeric fields are sliders, "
+            "and letter house codes are picked from a list. They start on the "
+            "**first free code** — the first house/unit combination no device "
+            "on this protocol uses yet."
+            if house_range
+            else ""
+        )
         return self.async_show_form(
             step_id="params",
             data_schema=schema,
             description_placeholders={
                 "device_type": self._device_type,
+                "house_box_note": house_box_note,
                 "house_range_note": house_range_note,
                 "protocol": protocol,
                 "min": str(house_spec.get("min", "")),

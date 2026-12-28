@@ -381,7 +381,7 @@
         "params": {
           "title": "Device parameters",
           "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
-          "description": "Pick the parameters for **{device_type}**. The house code is a number box, other numeric fields are sliders, and letter house codes are picked from a list. They start on the **first free code** — the first house/unit combination no device on this protocol uses yet.{house_range_note} If the code you pick is already used, you are warned before anything is paired.",
+          "description": "Pick the parameters for **{device_type}**.{house_box_note}{house_range_note} If the code you pick is already used, you are warned before anything is paired.",
           "data": {
             "house": "House code",
             "unit": "Unit code",

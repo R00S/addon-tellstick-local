@@ -511,3 +511,10 @@ Reviewer passed AC1–AC24; AC25 not run (no hardware). Three findings fixed:
   letter house field. `_house_range_text()` returns an empty string instead
   of a hard-coded "not applicable", and the params description adds the
   sentence through `{house_range_note}` only when there is one.
+
+### Review round 3 (2026-12-28)
+
+AC11 failed because the params description still said "The house code is a
+number box" for widgets without a house field, such as Luxorparts 20. The
+house-box sentence now uses the same condition as the range sentence. Widgets
+without a numeric or letter house field get neither sentence.

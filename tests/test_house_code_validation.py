@@ -266,26 +266,29 @@ def run_tests() -> None:
     )
 
     result = run_params("comen", 17, None)
+    comen_placeholders = result["description_placeholders"]
     report(
-        "comen form shows the house range sentence",
-        result["description_placeholders"]["house_range_note"]
+        "comen form shows the house box and range sentences",
+        "The house code is a number box" in comen_placeholders["house_box_note"]
+        and comen_placeholders["house_range_note"]
         == " **House code range: 1 to 16777215.**",
-        str(result["description_placeholders"]),
+        str(comen_placeholders),
     )
 
-    result = run_params("yidong", 13, None)
-    report(
-        "form without a house field omits the range sentence",
-        result["description_placeholders"]["house_range_note"] == "",
-        str(result["description_placeholders"]),
-    )
-
-    result = run_params("brateck", 6, None)
-    report(
-        "form with a string house field omits the range sentence",
-        result["description_placeholders"]["house_range_note"] == "",
-        str(result["description_placeholders"]),
-    )
+    for protocol, widget in (
+        ("yidong", 13),
+        ("luxorparts", 20),
+        ("sartano", 2),
+        ("brateck", 6),
+    ):
+        result = run_params(protocol, widget, None)
+        placeholders = result["description_placeholders"]
+        report(
+            f"widget {widget} form has no house-box wording",
+            placeholders["house_box_note"] == ""
+            and placeholders["house_range_note"] == "",
+            str(placeholders),
+        )
 
     # ---------------------------------------------------------------
     # Test 4: Translation keys and wording (AC5, AC11)
@@ -334,11 +337,21 @@ def run_tests() -> None:
             data["config_subentries"]["device"]["step"]["params"]["description"]
         )
         report(
-            f"{label} params description adds the house range conditionally",
-            "{house_range_note}" in description
+            f"{label} params description adds house wording conditionally",
+            "{house_box_note}" in description
+            and "{house_range_note}" in description
             and "House code range" not in description
-            and "number box" in description
+            and "number box" not in description
             and "Numeric fields are sliders" not in description,
+        )
+        rendered_no_house = description
+        for key in ("device_type", "house_box_note", "house_range_note"):
+            rendered_no_house = rendered_no_house.replace(f"{{{key}}}", "")
+        report(
+            f"{label} no-house rendered description omits house-box wording",
+            "house" not in rendered_no_house.lower()
+            and "number box" not in rendered_no_house.lower(),
+            rendered_no_house,
         )
         report(
             f"{label} hints do not name a backend",
