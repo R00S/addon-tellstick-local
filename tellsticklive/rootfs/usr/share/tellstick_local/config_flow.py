@@ -307,6 +307,50 @@ def _next_free_params(
     return {address["name"]: address.get("default", address["min"])}
 
 
+HOUSE_FIELD_MIN = 1
+HOUSE_FIELD_MAX = 999999999
+
+
+def _house_spec(widget: int) -> dict | None:
+    """Return the house field spec for a widget, or None if it has none."""
+    for spec in WIDGET_PARAMS.get(widget, []):
+        if spec["name"] == "house":
+            return spec
+    return None
+
+
+def _house_range_text(widget: int) -> str:
+    """Return the house range helper text for a widget, or an empty string."""
+    spec = _house_spec(widget)
+    if spec is None or spec.get("type") not in ("int", "letter"):
+        return ""
+    return f"{spec['min']} to {spec['max']}"
+
+
+def _validate_house_code(protocol: str, widget: int, value: Any) -> list[str]:
+    """Return plain error keys for a house code outside the widget range.
+
+    The real min/max comes from WIDGET_PARAMS. The generic message comes
+    first, then a protocol hint for comen or arctech self-learning.
+    """
+    spec = _house_spec(widget)
+    if spec is None or spec.get("type") != "int":
+        return []
+    try:
+        house = int(float(value))
+    except (TypeError, ValueError):
+        return ["house_out_of_range"]
+    if spec["min"] <= house <= spec["max"]:
+        return []
+    errors = ["house_out_of_range"]
+    if house > spec["max"]:
+        if protocol == "comen":
+            errors.append("comen_too_large")
+        elif protocol == "arctech" and widget == 8:
+            errors.append("arctech_too_large")
+    return errors
+
+
 def _build_params_schema(
     widget: int,
     existing_devices: dict[str, Any] | None = None,
@@ -314,12 +358,14 @@ def _build_params_schema(
     model: str = "",
     prefill: dict[str, Any] | None = None,
 ) -> vol.Schema:
-    """Build the parameter form for a widget, everything numeric as a slider.
+    """Build the parameter form for a widget.
 
-    Address and unit fields start at the first combination no stored device of
-    the same protocol uses, so adding a device never collides by accident.
-    *prefill* keeps the values the user just submitted when they go back to
-    change a code after the duplicate warning.
+    The house code is a number box with a wide range; the handler checks the
+    real per-protocol range from WIDGET_PARAMS. Other numeric fields are
+    sliders. Address and unit fields start at the first combination no stored
+    device of the same protocol uses, so adding a device never collides by
+    accident. *prefill* keeps the values the user just submitted when they go
+    back to change a code after the duplicate warning.
     """
     fields = WIDGET_PARAMS[widget]
     devices = existing_devices or {}
@@ -343,16 +389,28 @@ def _build_params_schema(
         if ptype == "int":
             value = _submitted_int(spec)
             default = value if value is not None else int(default)
-            schema_dict[vol.Required(name, default=default)] = (
-                selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=spec["min"],
-                        max=spec["max"],
-                        step=1,
-                        mode=selector.NumberSelectorMode.SLIDER,
+            if name == "house":
+                schema_dict[vol.Required(name, default=default)] = (
+                    selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=HOUSE_FIELD_MIN,
+                            max=HOUSE_FIELD_MAX,
+                            step=1,
+                            mode=selector.NumberSelectorMode.BOX,
+                        )
                     )
                 )
-            )
+            else:
+                schema_dict[vol.Required(name, default=default)] = (
+                    selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=spec["min"],
+                            max=spec["max"],
+                            step=1,
+                            mode=selector.NumberSelectorMode.SLIDER,
+                        )
+                    )
+                )
         elif ptype == "letter":
             # A–P is a choice, not a quantity: a number slider here showed
             # "1..16" where the device expects "A..P", which is how codes got
@@ -3266,12 +3324,13 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
     async def async_step_params(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Step 2: pick device-specific parameters, every numeric field a slider.
+        """Step 2: pick device-specific parameters.
 
-        Reed/unit (or code/system) and every other numeric field render as
-        sliders that start on the first combination no stored device of the
-        same protocol uses.  A combination that would also trigger an existing
-        device goes through ``async_step_duplicate_warning`` before pairing.
+        The house code is a number box checked here against the selected
+        protocol's range. Other numeric fields render as sliders that start
+        on the first combination no stored device of the same protocol uses.
+        A combination that would also trigger an existing device goes through
+        ``async_step_duplicate_warning`` before pairing.
         """
         errors: dict[str, str] = {}
         widget = self._widget_id
@@ -3316,18 +3375,30 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
                         params = resolved
 
             if not errors:
-                house = params.get(
-                    "house", params.get("code", params.get("system", ""))
+                house_errors = _validate_house_code(
+                    protocol,
+                    widget,
+                    params.get("house", ""),
                 )
-                unit = params.get("unit", params.get("units", ""))
-                conflicts = _conflicting_devices(
-                    existing_devices, protocol, house, unit
-                )
-                if conflicts:
-                    self._params_prefill = dict(params)
-                    self._duplicate_conflicts = conflicts
-                    return await self.async_step_duplicate_warning()
-                return await self._accept_params(params)
+                if house_errors:
+                    # Generic message under the house field first; the
+                    # protocol hint follows at the bottom of the form.
+                    errors["house"] = house_errors[0]
+                    if len(house_errors) > 1:
+                        errors["base"] = house_errors[1]
+                else:
+                    house = params.get(
+                        "house", params.get("code", params.get("system", ""))
+                    )
+                    unit = params.get("unit", params.get("units", ""))
+                    conflicts = _conflicting_devices(
+                        existing_devices, protocol, house, unit
+                    )
+                    if conflicts:
+                        self._params_prefill = dict(params)
+                        self._duplicate_conflicts = conflicts
+                        return await self.async_step_duplicate_warning()
+                    return await self._accept_params(params)
 
         schema = _build_params_schema(
             widget,
@@ -3336,11 +3407,29 @@ class TellStickLocalAddDeviceFlow(_SubentryBase):  # type: ignore[misc]
             model=model,
             prefill=self._params_prefill if user_input is None else user_input,
         )
+        house_spec = _house_spec(widget) or {}
+        house_range = _house_range_text(widget)
+        house_range_note = (
+            f" **House code range: {house_range}.**" if house_range else ""
+        )
+        house_box_note = (
+            " The house code is a number box, other numeric fields are sliders, "
+            "and letter house codes are picked from a list. They start on the "
+            "**first free code** — the first house/unit combination no device "
+            "on this protocol uses yet."
+            if house_range
+            else ""
+        )
         return self.async_show_form(
             step_id="params",
             data_schema=schema,
             description_placeholders={
                 "device_type": self._device_type,
+                "house_box_note": house_box_note,
+                "house_range_note": house_range_note,
+                "protocol": protocol,
+                "min": str(house_spec.get("min", "")),
+                "max": str(house_spec.get("max", "")),
             },
             errors=errors,
         )

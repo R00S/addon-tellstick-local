@@ -381,7 +381,7 @@
         "params": {
           "title": "Device parameters",
           "description_url": "https://github.com/R00S/addon-tellstick-local/blob/main/docs/USER_GUIDE.md#52-self-learning-teach-add-device-button",
-          "description": "Pick the parameters for **{device_type}**. Numeric fields are sliders, letter house codes are picked from a list, and both start on the **first free code** — the first house/unit combination no device on this protocol uses yet. If the code you pick is already used, you are warned before anything is paired.",
+          "description": "Pick the parameters for **{device_type}**.{house_box_note}{house_range_note} If the code you pick is already used, you are warned before anything is paired.",
           "data": {
             "house": "House code",
             "unit": "Unit code",
@@ -591,6 +591,9 @@
         }
       },
       "error": {
+        "house_out_of_range": "This house code is outside the range for {protocol} ({min} to {max}).",
+        "comen_too_large": "This house code is above the range for Comen (1 to 16777215). Codes above that usually belong to arctech self-learning. Add the device with the arctech self-learning protocol and enter the same code.",
+        "arctech_too_large": "This house code is above the range for arctech self-learning (1 to 67108863). Check the code from Telldus Live.",
         "invalid_code": "Parameter values must not be empty.",
         "invalid_pair": "Pick a pair number from the list for this device type.",
         "teach_failed": "Failed to send pairing signal. Check that the TellStick app is running.",
