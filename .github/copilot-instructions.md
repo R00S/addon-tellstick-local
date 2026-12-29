@@ -13,7 +13,8 @@
 █   ⚠️  DO NOT hardcode a version here. It will always be stale.              █
 █   ALWAYS read manifest.json to get the current version, then bump C.        █
 █                                                                              █
-█   config.yaml is not mirrored. deploy.yaml writes it after a stable build.  █
+█   Agents never edit `tellsticklive/config.yaml` in a commit.                 █
+█   The release workflows own that file.                                     █
 █                                                                              █
 ████████████████████████████████████████████████████████████████████████████████
 ```
@@ -115,7 +116,7 @@ Example: version is `4.0.2`. Each set of changes bumps C: `4.0.3`, `4.0.4`, etc.
 | `custom_components/tellstick_local/manifest.json` | Holds the integration version. Home Assistant uses it to detect updates. |
 | `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` | Mirror of the first manifest. Keep it identical; CI and `CHORES.md` check it. |
 | `tellsticklive/CHANGELOG.md` | The top `## <version>` section matches the manifest version. CI checks the first four segments. |
-| `tellsticklive/config.yaml` | Not mirrored. It names the last release whose Docker image exists on every arch. `deploy.yaml` writes it after a stable build; no commit may advance it (issue #132). CI sets `version: dev` temporarily for the linter only. |
+| `tellsticklive/config.yaml` | Not mirrored. It names the last release whose Docker image exists on every arch. Agents never edit `tellsticklive/config.yaml` in a commit; the release workflows own that file. CI sets `version: dev` temporarily for the linter only. |
 
 ### 🛑 You MUST bump `manifest.json` on every change
 
@@ -245,7 +246,7 @@ TCP sockets the app exposes. It has zero Python dependencies outside stdlib + HA
 
 | File                                    | Purpose                                                                                       |
 | --------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `config.yaml`                           | App metadata, release version (written by `deploy.yaml` after a stable build), device schema  |
+| `config.yaml`                           | App metadata, release version, device schema. Agents never edit `tellsticklive/config.yaml` in a commit; the release workflows own that file. |
 | `Dockerfile`                            | Container build: compiles telldus-core from source, installs socat; bundles integration files |
 | `rootfs/etc/cont-init.d/integration.sh` | Copies bundled integration to `/config/custom_components/` at startup                         |
 | `rootfs/etc/cont-init.d/telldusd.sh`    | Generates `/etc/tellstick.conf` from add-on config at startup                                 |
@@ -594,7 +595,7 @@ Testing is manual on real HAOS with TellStick hardware:
 
 1. ❌ Editing the integration without checking the actual `client.py` framing first
 2. ❌ Changing `const.py` event type IDs without verifying against telldusd source
-3. ❌ Forgetting to bump `manifest.json` version: HA won't detect the update and will silently keep the old cached version. AND ❌ Advancing `tellsticklive/config.yaml` in a commit: `deploy.yaml` writes it after a stable build (issue #132).
+3. ❌ Forgetting to bump `manifest.json` version: HA won't detect the update and will silently keep the old cached version. AND ❌ Editing `tellsticklive/config.yaml`: agents never edit `tellsticklive/config.yaml` in a commit; the release workflows own that file.
 4. ❌ Using deprecated HA APIs — check HA 2024.1+ compatibility
 5. ❌ Adding Telldus Live / cloud dependencies — this is intentionally local-only
 6. ❌ **FABRICATING method/property names instead of reading the source code** (see below)
@@ -902,7 +903,7 @@ Apache 2.0 license. Update `NOTICE`.
 - `main` for stable releases; feature branches for new development
 - **Bump `manifest.json` version on every code change** — Home Assistant uses it
   to detect updates; browsers cache old versions if it doesn't change
-- `tellsticklive/config.yaml` is written by `deploy.yaml` after a stable build; do not advance it in a commit
+- Agents never edit `tellsticklive/config.yaml` in a commit; the release workflows own that file
 - Use **Create Test Release** workflow for prerelease testing
 - CI: yamllint, shellcheck, hadolint, pyflakes, Prettier, zizmor on every push
 

@@ -2,7 +2,7 @@
 
 Framework version: v0.1.2 from R00S/buffy-partnership.
 
-Records: TellStick keeps its records in `REPO_FRAMEWORK.md`: the branch timeline file `docs/<branch-name>-<A.B.C.x>.md` and the version bump in `custom_components/tellstick_local/manifest.json`, `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` and `tellsticklive/CHANGELOG.md`. `tellsticklive/config.yaml` is written by `deploy.yaml` after a stable build. The partnership records `TIMELINE.md`, `LOG.md` and `VERSION_TRACKER.md` live in `R00S/buffy-partnership` only.
+Records: TellStick keeps its records in `REPO_FRAMEWORK.md`: the branch timeline file `docs/<branch-name>-<A.B.C.x>.md` and the version bump in `custom_components/tellstick_local/manifest.json`, `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` and `tellsticklive/CHANGELOG.md`. Agents never edit `tellsticklive/config.yaml` in a commit; the release workflows own that file. The partnership records `TIMELINE.md`, `LOG.md` and `VERSION_TRACKER.md` live in `R00S/buffy-partnership` only.
 
 The cyclic loop between cuts.
 
@@ -59,7 +59,7 @@ Do the steps in order. Take the first step that has something open to do. If a s
 2. **Plan.** Pick one small question from `BACKLOG.md` and write a short one-question plan with the Planner role.
 3. **Research.** A fresh Researcher role looks into the question, writes notes with sources, and saves the findings in the repo under `research/`.
 4. **Review.** A fresh Reviewer role checks the work for honesty, usefulness and unsupported claims, and checks that the findings file is in the repo. Use the named-copy gate below.
-5. **Record.** Write the result and any new questions in `BACKLOG.md`, add a line to the branch timeline file, bump the version in `manifest.json`, `__init__.py` and `const.py`, and mark the chore done in the branch timeline file. When a note recommends one change, apply it after its review, or add one line under `Ready for a yes` in `research/open-questions-for-roos.md` when the change needs Roos's yes (money, access, names, taste, hard to undo). Then read back each file changed in that save from GitHub at the commit ID the save returned; check that the text is the text that was meant to be saved (see the Proof of save rule in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.2); when it matches, the loop starts again at step 1.
+5. **Record.** Write the result and any new questions in `BACKLOG.md`, add a line to the branch timeline file, bump the version in `custom_components/tellstick_local/manifest.json`, `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` and `tellsticklive/CHANGELOG.md`, and mark the chore done in the branch timeline file. When a note recommends one change, apply it after its review, or add one line under `Ready for a yes` in `research/open-questions-for-roos.md` when the change needs Roos's yes (money, access, names, taste, hard to undo). Then read back each file changed in that save from GitHub at the commit ID the save returned; check that the text is the text that was meant to be saved (see the Proof of save rule in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.2); when it matches, the loop starts again at step 1.
 
 ## Flow
 

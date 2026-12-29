@@ -20,11 +20,10 @@ DOMAIN = "tellstick_local"
 # repair issue.  On HA restart the module is re-imported, reading the new
 # version → versions match → repair issue cleared automatically.
 #
-# VERSION BUMP RULES — ALWAYS run `git branch --show-current` first:
-#   A.B.C.D
-#   A, B → USER-MANAGED ONLY.  Agents NEVER change A or B.
-#   C    → bump when the git branch name changes; reset D to 0.
-#   D    → bump whenever making code changes on the current branch.
+# VERSION BUMP RULES:
+#   A.B.C
+#   A, B -> USER-MANAGED ONLY.  Agents NEVER change A or B.
+#   C    -> bump whenever making code changes on the current branch.
 #
 #   BUMP BOTH manifest.json files (no longer need to touch const.py):
 #     1. custom_components/tellstick_local/manifest.json
