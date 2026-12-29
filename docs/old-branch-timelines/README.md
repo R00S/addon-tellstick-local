@@ -23,4 +23,5 @@ Finished branch timeline files, moved here from `docs/`.
 - `main-3.6.0.x.md`
 - `main-4.0.0.x.md`
 - `main-4.0.1.x.md`
+- `main-4.0.2.x.md`
 - `retrieve-rtl-conf-luxorparts-3.1.12.x.md`

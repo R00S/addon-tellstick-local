@@ -163,7 +163,7 @@ jobs:
           fi
 
           # Release builds append a timestamp (3.4.1.1.20261119...); the
-          # changelog is curated per four-segment version, so compare those.
+          # Compare the first four segments so three-part versions and any timestamped test version pass.
           MANIFEST_VERSION=$(jq -r '.version' "${MANIFEST}")
           MANIFEST_BASE=$(cut -d. -f1-4 <<< "${MANIFEST_VERSION}")
           TOP_ENTRY=$(grep -m1 '^## ' "${CHANGELOG}" | sed -E 's/^## +//')

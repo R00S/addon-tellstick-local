@@ -8,6 +8,20 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.3
+
+Finished the move to the global framework. No device behaviour changes.
+
+### Changed behaviour
+
+- **Local rituals.** The repo now has its own rituals in `framework/rituals/`.
+- **Agent notes.** Stale four-part version rules and the old `config.yaml` rule are removed.
+- **Release version.** `tellsticklive/config.yaml` points at the newest build whose images exist for every arch.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.2
 
 Moved project records to the global framework. The version is now three

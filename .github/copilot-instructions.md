@@ -5,19 +5,15 @@
 █                                                                              █
 █   🛑🛑🛑 READ THIS FIRST — VERSION BUMPING RULES 🛑🛑🛑                    █
 █                                                                              █
-█   manifest.json version = A.B.C.D                                           █
+█   manifest.json version = A.B.C                                            █
 █                                                                              █
-█   A, B  — set by the USER only.  Agents NEVER touch A or B.                █
-█   C     — bump when the git branch name changes; reset D to 0.              █
-█   D     — bump whenever making code changes on the current branch.          █
+█   A, B  - set by the USER only.  Agents NEVER touch A or B.                █
+█   C     - bump whenever making code changes on the current branch.          █
 █                                                                              █
-█   ⚠️  DO NOT hardcode a version here — it will always be stale.             █
-█   ALWAYS read manifest.json to get the current version, then bump D.        █
-█   Run `git branch --show-current`:                                          █
-█     same branch name  → bump D only                                         █
-█     different branch  → bump C, reset D to 0                                █
+█   ⚠️  DO NOT hardcode a version here. It will always be stale.              █
+█   ALWAYS read manifest.json to get the current version, then bump C.        █
 █                                                                              █
-█   config.yaml version MUST ALWAYS be 'dev' on branches (linter-enforced)    █
+█   config.yaml is not mirrored. deploy.yaml writes it after a stable build.  █
 █                                                                              █
 ████████████████████████████████████████████████████████████████████████████████
 ```
@@ -52,8 +48,8 @@
 █   Every branch has a timeline file:                                         █
 █     docs/<branch-name-without-prefix>-<A.B.C.x>.md                         █
 █                                                                              █
-█   Example: branch copilot/retrieve-rtl-conf-luxorparts, version 3.1.12.5   █
-█     → docs/retrieve-rtl-conf-luxorparts-3.1.12.x.md                        █
+█   Example: branch retrieve-rtl-conf-luxorparts, version 4.0.2              █
+█     → docs/retrieve-rtl-conf-luxorparts-4.0.2.x.md                         █
 █                                                                              █
 █   HOW TO FIND IT:                                                            █
 █     BRANCH=$(git branch --show-current | sed 's|.*/||')                     █
@@ -68,6 +64,8 @@
 █                                                                              █
 ████████████████████████████████████████████████████████████████████████████████
 ```
+
+This repo follows the global framework `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.2. TellStick's own parts are in `REPO_FRAMEWORK.md`.
 
 ## Quick Commands
 
@@ -85,7 +83,7 @@ python -m pyflakes custom_components/tellstick_local/
 
 # Check integration version
 grep '"version"' custom_components/tellstick_local/manifest.json
-# Add-on config.yaml always reads 'dev' on branches — that is correct, see below
+# config.yaml names the newest release whose images exist on every arch (see below)
 grep '^version:' tellsticklive/config.yaml
 
 # Test integration loads and config flows work in a real HA instance
@@ -94,59 +92,44 @@ pip install homeassistant pyflakes
 python tests/test_ha_integration.py
 ```
 
-## Version Numbering — Two Files, Different Rules
+## Version Numbering
 
-There are **two version fields** and they are intentionally **different** on non-release branches:
+The version in `custom_components/tellstick_local/manifest.json` has three parts: `A.B.C`.
 
-| File                                              | Value on branch        | Value on release        |
-| ------------------------------------------------- | ---------------------- | ----------------------- |
-| `custom_components/tellstick_local/manifest.json` | real version `2.0.1.0` | same real version       |
-| `tellsticklive/config.yaml`                       | **always `dev`**       | set by release workflow |
+| Part | Who controls it | When to bump |
+| ---- | --------------- | ------------ |
+| **A** | **User only** | Major release. Agents never touch this. |
+| **B** | **User only** | Minor feature release. Agents never touch this. |
+| **C** | **Agent** | Whenever making **any code changes** on the current branch. |
 
-### Why `config.yaml` must be `dev` on branches
+**Rule for agents: only ever change C. Never change A or B.**
 
-The CI runs `frenck/action-addon-linter` (the "Lint App" check). This linter enforces
-that the app `version` field in `config.yaml` is the literal string `dev` on every
-non-release branch. Putting a real version number there causes the linter to fail with:
+**How to determine the current version:** always `grep '"version"' custom_components/tellstick_local/manifest.json`. Never rely on a version written in these instructions (it will be stale). Then bump C.
 
-```
-Add-on version identifier must be 'dev'
-```
+Example: version is `4.0.2`. Each set of changes bumps C: `4.0.3`, `4.0.4`, etc.
 
-The release workflow (`deploy.yaml`) replaces `dev` with the real version at release
-time. **Do not change `config.yaml` version away from `dev`** — it will break CI.
+### Version files
+
+| File | Rule |
+| ---- | ---- |
+| `custom_components/tellstick_local/manifest.json` | Holds the integration version. Home Assistant uses it to detect updates. |
+| `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` | Mirror of the first manifest. Keep it identical; CI and `CHORES.md` check it. |
+| `tellsticklive/CHANGELOG.md` | The top `## <version>` section matches the manifest version. CI checks the first four segments. |
+| `tellsticklive/config.yaml` | Not mirrored. It names the last release whose Docker image exists on every arch. `deploy.yaml` writes it after a stable build; no commit may advance it (issue #132). CI sets `version: dev` temporarily for the linter only. |
 
 ### 🛑 You MUST bump `manifest.json` on every change
 
 **Always increment `manifest.json` → `"version"` when making any code change.**
 
 Home Assistant uses the integration version to detect updates. If the version
-does not change, users will silently receive the old cached integration — Home
-Assistant will not reload it and browsers will not re-fetch any frontend assets. This has caused multiple silent broken releases in
-similar projects.
+does not change, users will silently receive the old cached integration. Home
+Assistant will not reload it and browsers will not re-fetch any frontend assets.
 
 ```
-□ EVERY commit with code changes → bump manifest.json "version": "A.B.C.D"
+□ EVERY commit with code changes → bump manifest.json "version": "A.B.C"
 ```
 
-`tellsticklive/config.yaml` stays `version: dev` forever on branches.
-
-### Version ticking scheme (`A.B.C.D`)
-
-The version in `manifest.json` follows `A.B.C.D`:
-
-| Digit | Who controls it | When to bump                                                              |
-| ----- | --------------- | ------------------------------------------------------------------------- |
-| **A** | **User only**   | Major release — agents never touch this                                   |
-| **B** | **User only**   | Minor feature release — agents never touch this                           |
-| **C** | Agent           | When `git branch --show-current` returns a **different branch name** — bump C, reset D to 0 |
-| **D** | Agent           | Whenever making **any code changes** on the current branch                |
-
-**Rule for agents: only ever change C or D. Never change A or B.**
-
-**How to determine the current version:** always `grep '"version"' custom_components/tellstick_local/manifest.json` — never rely on a version written in these instructions (it will be stale). Then bump D.
-
-Example: `git branch --show-current` → `fix/my-feature`, version is `3.1.5.2`. Each set of changes bumps D → `3.1.5.3`, `3.1.5.4`, etc. Later, `git branch --show-current` → `fix/other-thing` (different name) → bump C, reset D to 0 → `3.1.6.0`.
+Update the rootfs mirror and `tellsticklive/CHANGELOG.md` with it.
 
 ## What File to Edit for Each Change
 
@@ -262,7 +245,7 @@ TCP sockets the app exposes. It has zero Python dependencies outside stdlib + HA
 
 | File                                    | Purpose                                                                                       |
 | --------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `config.yaml`                           | App metadata, version (`dev` on branches), device schema                                      |
+| `config.yaml`                           | App metadata, release version (written by `deploy.yaml` after a stable build), device schema  |
 | `Dockerfile`                            | Container build: compiles telldus-core from source, installs socat; bundles integration files |
 | `rootfs/etc/cont-init.d/integration.sh` | Copies bundled integration to `/config/custom_components/` at startup                         |
 | `rootfs/etc/cont-init.d/telldusd.sh`    | Generates `/etc/tellstick.conf` from add-on config at startup                                 |
@@ -611,7 +594,7 @@ Testing is manual on real HAOS with TellStick hardware:
 
 1. ❌ Editing the integration without checking the actual `client.py` framing first
 2. ❌ Changing `const.py` event type IDs without verifying against telldusd source
-3. ❌ Forgetting to bump `manifest.json` version — HA won't detect the update and will silently keep the old cached version. AND ❌ Bumping `config.yaml` version away from `dev` — it must stay `dev` on branches (linter enforced)
+3. ❌ Forgetting to bump `manifest.json` version: HA won't detect the update and will silently keep the old cached version. AND ❌ Advancing `tellsticklive/config.yaml` in a commit: `deploy.yaml` writes it after a stable build (issue #132).
 4. ❌ Using deprecated HA APIs — check HA 2024.1+ compatibility
 5. ❌ Adding Telldus Live / cloud dependencies — this is intentionally local-only
 6. ❌ **FABRICATING method/property names instead of reading the source code** (see below)
@@ -919,7 +902,7 @@ Apache 2.0 license. Update `NOTICE`.
 - `main` for stable releases; feature branches for new development
 - **Bump `manifest.json` version on every code change** — Home Assistant uses it
   to detect updates; browsers cache old versions if it doesn't change
-- `tellsticklive/config.yaml` version stays `dev` on all branches (linter rule)
+- `tellsticklive/config.yaml` is written by `deploy.yaml` after a stable build; do not advance it in a commit
 - Use **Create Test Release** workflow for prerelease testing
 - CI: yamllint, shellcheck, hadolint, pyflakes, Prettier, zizmor on every push
 
