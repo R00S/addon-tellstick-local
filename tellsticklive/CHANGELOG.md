@@ -8,6 +8,22 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.2
+
+Moved project records to the global framework. The version is now three
+parts.
+
+### Changed behaviour
+
+- **New version format.** Versions use three parts from now on. Round by
+  round history lives in the branch timeline file.
+- **Project records.** The repo refers to the global framework and keeps
+  its own parts in `REPO_FRAMEWORK.md`.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.1.8
 
 House codes are checked against the selected protocol, with plain messages
