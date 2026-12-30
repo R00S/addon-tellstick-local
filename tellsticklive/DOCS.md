@@ -434,7 +434,7 @@ extends coverage.
 
 ### App version shows "dev" instead of a real version number
 
-If the app version displays **dev** instead of a numbered version (e.g. 2.4.11.0),
+If the app version displays **dev** instead of a numbered version (e.g. 4.0.8),
 the HAOS Supervisor did not find the correct stable release. To fix this:
 
 1. **Uninstall** the app: Settings → Apps → TellStick Local → ⋮ → Uninstall

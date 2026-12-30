@@ -1,6 +1,6 @@
 # Rituals
 
-- `build/`: copy of `framework/rituals/build.md` from `R00S/buffy-partnership` at v0.1.12.
+- `build/`: TellStick's build ritual, adapted from `framework/rituals/build.md` from `R00S/buffy-partnership` at v0.1.12.
 - `self-research/`: TellStick's own ritual, adapted from the structure of partnership's self-research ritual.
 - `bugfix/`: TellStick's own ritual.
 - `debugger/`: TellStick's own ritual.

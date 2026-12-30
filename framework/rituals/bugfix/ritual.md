@@ -4,7 +4,7 @@ Framework version: v0.1.12 from R00S/buffy-partnership.
 
 Home: `addon-tellstick-local`.
 
-The TellStick bug-fix flow, built only from what this repo and the global framework record. Where the repo records no rule, the gap is written as `Open: <question>` instead of an invented step.
+The TellStick bug-fix flow, built only from what this repo and the global framework record. Where the repo records no rule, stop and write `Open: <question>` per `REPO_FRAMEWORK.md` instead of an invented step.
 
 ## Roles used
 
@@ -75,7 +75,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 ### 5. Version and record
 
-- Versions use three parts, `A.B.C` (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Version numbers).
+- Version rule: see `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Version numbers, and `REPO_FRAMEWORK.md`, Version rule.
 - Bump the version in `custom_components/tellstick_local/manifest.json`, the rootfs mirror `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json`, and add a new `## <version>` section at the top of `tellsticklive/CHANGELOG.md` (`AGENTS.md`, Version and release rules).
 - Never edit `tellsticklive/config.yaml` in a commit. It must name the last release whose images exist on every arch, and `deploy.yaml` writes it after a successful build (`AGENTS.md`, Version and release rules).
 - Add the fix to the branch timeline.
@@ -84,7 +84,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 - Create a test release from the branch using the Create Test Release workflow, or merge to the `dev` branch so `edge.yaml` builds `:dev` and `:edge` images (`AGENTS.md`, Release flow; `.github/copilot-instructions.md`, Hardware testing on real HAOS).
 - Install the app from this repository and the integration, restart Home Assistant, add the TellStick Local integration, and check the fixed behaviour (`.github/copilot-instructions.md`, Hardware testing on real HAOS).
-- Report the result honestly. If a step cannot be done, say so and stop (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Ways of working item 6).
+- Report the result per `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Ways of working item 6.
 
 ## Flow
 
@@ -104,12 +104,14 @@ Use the debugger ritual `framework/rituals/debugger/ritual.md` when the cause st
 - `tellsticklive/config.yaml` is not changed by the commit.
 - The branch timeline records each discovery, failed attempt and implemented fix.
 - The test release and hardware check result are reported honestly; if a step cannot be done, say so and stop.
+- The commit is read back and matches the saved files (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Proof of save).
+- If a step has no rule, stop and write `Open: <question>` per `REPO_FRAMEWORK.md`.
 
 ## Resources
 
 - The repo.
 - The branch timeline file, `docs/<branch-name>-<A.B.C.x>.md`.
-- The bug report, source files, `CHORES.md` and `.github/copilot-instructions.md`.
+- The bug report, source files, `AGENTS.md`, `CHORES.md`, `CONTRIBUTING.md` and `.github/copilot-instructions.md`.
 - The ritual file for this flow.
 - The full shared resource list is in `framework/roles/orchestrator.md`.
 

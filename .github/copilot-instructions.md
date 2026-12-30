@@ -115,7 +115,7 @@ Example: version is `4.0.2`. Each set of changes bumps C: `4.0.3`, `4.0.4`, etc.
 | ---- | ---- |
 | `custom_components/tellstick_local/manifest.json` | Holds the integration version. Home Assistant uses it to detect updates. |
 | `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` | Mirror of the first manifest. Keep it identical; CI and `CHORES.md` check it. |
-| `tellsticklive/CHANGELOG.md` | The top `## <version>` section matches the manifest version. CI checks the first four segments. |
+| `tellsticklive/CHANGELOG.md` | The top `## <version>` section matches the manifest version. CI checks the first three segments. |
 | `tellsticklive/config.yaml` | Not mirrored. It names the last release whose Docker image exists on every arch. Agents never edit `tellsticklive/config.yaml` in a commit; the release workflows own that file. CI sets `version: dev` temporarily for the linter only. |
 
 ### 🛑 You MUST bump `manifest.json` on every change

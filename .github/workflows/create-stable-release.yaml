@@ -23,7 +23,7 @@ on:
       version:
         description: >-
           Version to release (leave empty to use manifest.json version).
-          Format: X.Y.Z or X.Y.Z.W
+          Format: X.Y.Z (three parts)
         required: false
         type: string
 
@@ -64,9 +64,9 @@ jobs:
             VERSION=$(jq -r '.version' custom_components/tellstick_local/manifest.json)
           fi
 
-          # Validate format: X.Y.Z or X.Y.Z.W (numeric segments, dots only)
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-            echo "::error ::Invalid version '$VERSION' — expected X.Y.Z or X.Y.Z.W"
+          # Validate format: three parts A.B.C (framework/FRAMEWORK.md in R00S/buffy-partnership at v0.1.12, Version numbers; REPO_FRAMEWORK.md)
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error ::Invalid version '$VERSION' - expected three-part version A.B.C (framework/FRAMEWORK.md in R00S/buffy-partnership at v0.1.12, Version numbers; REPO_FRAMEWORK.md)"
             exit 1
           fi
 

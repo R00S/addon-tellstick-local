@@ -48,7 +48,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 - Reproduce the bug (`framework/roles/debugger.md`, Method).
 - Read the source files and test likely causes at different depths, not only the first idea. Record each discovery and failed attempt in the branch timeline (`framework/roles/debugger.md`, Method; `.github/copilot-instructions.md`, NEVER Fabricate Code).
-- If the cause stays unclear, say so plainly and stop. Name what was ruled out and what could not be checked (`framework/roles/debugger.md`, Method; `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Ways of working item 6).
+- If the cause stays unclear, stop per `framework/roles/debugger.md` in `R00S/buffy-partnership` at v0.1.12, Method, and `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Ways of working item 6.
 
 ### 3. Hand off
 
@@ -62,12 +62,13 @@ The ball and socket side is strict; inside each role the work follows the pull.
 - The stint ends with a branch timeline entry.
 - An unclear cause stops plainly with what was ruled out and what could not be checked.
 - The bug is handed to a fresh agent, and the Debugger edits no source file.
+- If a step has no rule, stop and write `Open: <question>` per `REPO_FRAMEWORK.md`.
 
 ## Resources
 
 - The repo.
 - The branch timeline file, `docs/<branch-name>-<A.B.C.x>.md`.
-- The bug report, source files and the stint timeline.
+- The bug report and source files.
 - The ritual files for this flow and the bug-fix flow.
 - The full shared resource list is in `framework/roles/orchestrator.md`.
 

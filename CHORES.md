@@ -8,20 +8,19 @@
 
 ### Tasks:
 
-* Bump the version by one in the **third** part of `A.B.C` for every change
-  (`4.0.2` -> `4.0.3` -> `4.0.4`), never by raising the first or second part on
-  your own initiative. See `AGENTS.md` -> *Version and release rules* and the
-  global framework `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at
-  v0.1.12. The timeline file follows the global Timeline rule in the same
-  framework file: start a fresh file per version bump, and park the old one in
-  `docs/old-branch-timelines/`. Update the version in
-  `custom_components/tellstick_local/manifest.json`, the rootfs mirror
-  `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json`, and add a
+* Versions follow `Version numbers` in `framework/FRAMEWORK.md` in
+  `R00S/buffy-partnership` at v0.1.12 and `AGENTS.md` -> *Version and release
+  rules*. Bump `C` by one for every change (`4.0.2` -> `4.0.3` -> `4.0.4`);
+  never raise `A` or `B` on your own initiative. The timeline file follows the
+  global Timeline rule in the same framework file: start a fresh file per
+  version bump, and park the old one in `docs/old-branch-timelines/`. Update
+  the version in `custom_components/tellstick_local/manifest.json`, the rootfs
+  mirror `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json`, and add a
   `## <version>` section at the top of `tellsticklive/CHANGELOG.md`.
   Agents never edit `tellsticklive/config.yaml` in a commit; the release
   workflows own that file. It must name the last release whose images exist on
   every arch (see `AGENTS.md`, issue #132).
-* Update the branch history file with any missing information about what has been done in this branch
+* Update the branch timeline file with any missing information about what has been done in this branch
 * Update the user guide with changes made in this branch, and update any user guide links in `strings.json` (and `translations/en.json`) descriptions that link to sections whose headings have changed (links appear as markdown in `"description"` fields and use anchors of the form `docs/USER_GUIDE.md#section-anchor`)
 * When mirroring changes from `custom_components/tellstick_local/` to `tellsticklive/rootfs/usr/share/tellstick_local/`, verify the two files are identical after the change (e.g. `diff custom_components/tellstick_local/<file> tellsticklive/rootfs/usr/share/tellstick_local/<file>` should produce no output)
 

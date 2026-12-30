@@ -1,6 +1,7 @@
 # Old branch timelines
 
 Finished branch timeline files, moved here from `docs/`.
+Old timeline files keep their names and stay untouched.
 
 - `425943e11186f52e13b4b8c0-3.3.1.x.md`
 - `5fe97fc32425f971ae084741-3.3.3.x.md`
@@ -24,4 +25,7 @@ Finished branch timeline files, moved here from `docs/`.
 - `main-4.0.0.x.md`
 - `main-4.0.1.x.md`
 - `main-4.0.2.x.md`
+- `main-4.0.3.x.md`
+- `main-4.0.6.x.md`
+- `main-4.0.7.x.md`
 - `retrieve-rtl-conf-luxorparts-3.1.12.x.md`

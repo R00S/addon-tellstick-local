@@ -6,7 +6,7 @@ Global files a reader must open: `framework/FRAMEWORK.md` and `framework/PHILOSO
 
 Records: TellStick keeps its records in `REPO_FRAMEWORK.md`: the branch timeline file `docs/<branch-name>-<A.B.C.x>.md` and the version bump in `custom_components/tellstick_local/manifest.json`, `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` and `tellsticklive/CHANGELOG.md`. Agents never edit `tellsticklive/config.yaml` in a commit; the release workflows own that file. The partnership records `TIMELINE.md`, `LOG.md` and `VERSION_TRACKER.md` live in `R00S/buffy-partnership` only.
 
-The cyclic loop between cuts.
+The cyclic loop between jobs.
 
 ## Roles used
 
@@ -21,7 +21,7 @@ Roles with no local addition in this copy: orchestrator, planner, researcher, re
 
 ## Purpose
 
-Keep the repo current and its open questions answered in small, honest steps that fit between cuts.
+Keep the repo current and its open questions answered in small, honest steps.
 
 ```mermaid
 flowchart LR
@@ -61,7 +61,7 @@ Do the steps in order. Take the first step that has something open to do. If a s
 2. **Plan.** Pick one small open question from the issue tracker or `docs/` and write a short one-question plan with the Planner role.
 3. **Research.** A fresh Researcher role looks into the question, writes notes with sources, and saves the findings in the repo under `docs/`.
 4. **Review.** A fresh Reviewer role checks the work for honesty, usefulness and unsupported claims, and checks that the findings file is in the repo under `docs/`. Use the named-copy gate below.
-5. **Record.** Write the result and any new questions in the issue tracker or in `docs/`, add a line to the branch timeline file, bump the version in `custom_components/tellstick_local/manifest.json`, `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` and `tellsticklive/CHANGELOG.md` per `CHORES.md` and `AGENTS.md`, and mark the chore done in the branch timeline file. When a note recommends one change, apply it after its review, or ask Roos when the change needs his yes (money, access, names, taste, hard to undo). Then read back each file changed in that save from GitHub at the commit ID the save returned; check that the text is the text that was meant to be saved (see the Proof of save rule in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12); when it matches, the loop starts again at step 1.
+5. **Record.** Write the result and any new questions in the issue tracker or in `docs/`, add a line to the branch timeline file, bump the version in `custom_components/tellstick_local/manifest.json`, `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json` and `tellsticklive/CHANGELOG.md` per `CHORES.md` and `AGENTS.md`, and mark the chore done in the branch timeline file. When a note recommends one change, apply it after its review, or ask Roos when the change needs his yes per Decisions in `framework/roles/roos.md` in `R00S/buffy-partnership` at v0.1.12. Then read back each file changed in that save from GitHub at the commit ID the save returned; check that the text is the text that was meant to be saved (see the Proof of save rule in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12); when it matches, the loop starts again at step 1.
 
 ## Flow
 
@@ -76,12 +76,14 @@ Roos and Buffy -> task -> Planner -> plan -> Researcher -> note under `docs/` ->
 
 ## Gates
 
-- The loop stops only when a cut is ready or Roos sends a task in the thread.
+- The loop stops after one useful result per `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Chores, trials and research, or when Roos sends a task in the thread.
 - Follow the role files listed above.
 - Each role runs as its own pass.
 - Keep planner, researcher and reviewer in separate passes so one voice does not pass its own work.
 - Every research stint saves its findings in the repo under `docs/` and adds one line to the branch timeline file.
 - Briefs name the working folder, `framework/roles/<role>.md` and this ritual file, say what to ignore, and do not repeat their steps.
+- Each record save is read back and the text matches (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Proof of save).
+- If a step has no rule, stop and write `Open: <question>` per `REPO_FRAMEWORK.md`; do not invent a step.
 
 ### Named-copy gate
 

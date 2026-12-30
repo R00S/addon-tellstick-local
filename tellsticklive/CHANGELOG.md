@@ -8,6 +8,21 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.8
+
+Finished the framework migration: repo instructions and rituals now match
+framework v0.1.12. No device behaviour changes.
+
+### Changed behaviour
+
+- **Three-part versions.** Version checks and examples use `A.B.C` again.
+- **Timeline files.** The 4.0.7 timeline is archived and this stint starts a
+  fresh `docs/main-4.0.8.x.md`.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.7
 
 Aligned the branch timeline rule with the global framework and rewrote the

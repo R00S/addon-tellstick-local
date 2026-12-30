@@ -53,7 +53,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 A. **Request.** Roos reports a bug or asks for a feature.
 
-B. **Use cases.** Buffy proposes use cases (UC) in one file per feature, for example `tcl-voice/use-cases.md`, following the use case format in `framework/roles/roos.md` and `framework/roles/orchestrator.md` in `R00S/buffy-partnership`.
+B. **Use cases.** Buffy proposes use cases (UC) in one file per feature, for example `docs/use-cases.md`, following the use case format in `framework/roles/roos.md` and `framework/roles/orchestrator.md` in `R00S/buffy-partnership`.
 
 C. **Agreement.** Roos and Buffy discuss the use cases until they agree. The file gets a date and status `agreed`.
 
@@ -75,7 +75,7 @@ Roos -> request -> Buffy and Roos -> agreed use-case file -> Planner -> spec -> 
 
 - Use cases are written and agreed before any coding starts.
 - Reported bug rule: see the use case format in `framework/roles/roos.md` and `framework/roles/orchestrator.md` in `R00S/buffy-partnership`.
-- Bring work back to Roos when a decision is truly his: money, access, his taste, a new device, or a change to agreed use cases.
+- Bring work back to Roos when a decision is truly his; see Decisions in `framework/roles/roos.md` in `R00S/buffy-partnership` at v0.1.12.
 - Every UC must name the device and the medium, for example "on the kitchen tablet, by voice". A text-pipeline test only counts when the UC explicitly is about text.
 - Any change to a shared automation, script or integration needs a regression UC for the other devices it serves. A fix for one device must not silently break another.
 - Every UC must have its own tests.
@@ -83,8 +83,11 @@ Roos -> request -> Buffy and Roos -> agreed use-case file -> Planner -> spec -> 
 - Essential Outline rule: see the use case format in `framework/roles/roos.md` and `framework/roles/orchestrator.md` and the Reviewer role in `framework/roles/reviewer.md` in `R00S/buffy-partnership`.
 - Upstream-ready code rules: see `BUILD_LOOP.md` section Upstream-ready code in `R00S/buffy-partnership`.
 - Use cases are locked once agreed; the shared rule is in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12.
-- The build review file save place is open in Topic 58.
+- The build review file save place is open in Topic 58 (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Artifacts).
 - Briefs name the working folder, `framework/roles/<role>.md` and this ritual file, say what to ignore, and do not repeat their steps.
+- The Reviewer is fresh in a new chat and does not edit code (`framework/roles/reviewer.md` in `R00S/buffy-partnership` at v0.1.12).
+- The commit is read back and matches the saved files (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Proof of save).
+- If a step has no rule, stop and write `Open: <question>` per `REPO_FRAMEWORK.md`; do not invent a step.
 
 ## Resources
 
@@ -93,6 +96,6 @@ Roos -> request -> Buffy and Roos -> agreed use-case file -> Planner -> spec -> 
 - The agreed use cases and requirements spec.
 - `BUILD_LOOP.md` in `R00S/buffy-partnership`.
 - The shared test resources: the dev HAOS VM `haos-dev-ha` for HA tests; production HAOS needs Roos's yes.
-- Research notes under `research/` when a design question has prior research.
+- Research notes under `docs/` when a design question has prior research.
 - Web sources when a fact needs a fetched source.
 - The full shared resource list is in `framework/roles/orchestrator.md`.

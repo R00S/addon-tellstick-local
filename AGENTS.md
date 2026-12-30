@@ -4,7 +4,7 @@ First read the branch timeline file for the current branch: `docs/<branch-name>-
 
 ## Version and release rules
 
-Versions use three parts, `A.B.C`. The default for every change is `C + 1`. Never raise `A` or `B` on your own initiative. Promoting a new version line is the maintainer's decision. A published version anchors the line: never move a published version downwards.
+Versions follow `Version numbers` in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12: three parts, `A.B.C`, and no fourth digit. Repo additions: the default for every change is `C + 1`; never raise `A` or `B` on your own initiative; promoting a new version line is the maintainer's decision; never move a published version downwards. Old release tags keep their names.
 
 The version is written in `custom_components/tellstick_local/manifest.json` (that file is the load gate: Home Assistant keeps the old code until this version changes) and mirrored in `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json`.
 

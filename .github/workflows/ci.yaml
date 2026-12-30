@@ -50,7 +50,7 @@ jobs:
           TARGET: ${{ needs.information.outputs.target }}
         run: |
           # The addon-linter requires version: dev on non-tagged commits.
-          # On main, config.yaml has the real release version (e.g. 2.4.11.0)
+          # On main, config.yaml has the real release version (e.g. 4.0.8)
           # which is correct for HAOS but would fail the linter.
           # Temporarily set it to dev so the linter passes without requiring
           # config.yaml on main to actually say "dev".
@@ -162,12 +162,13 @@ jobs:
             exit 1
           fi
 
-          # Release builds append a timestamp (3.4.1.1.20261119...); the
-          # Compare the first four segments so three-part versions and any timestamped test version pass.
+          # Test release builds append a timestamp after the three-part base
+          # (for example 4.0.8.20261119000000). Compare the first three
+          # segments so a three-part version matches a timestamped test build.
           MANIFEST_VERSION=$(jq -r '.version' "${MANIFEST}")
-          MANIFEST_BASE=$(cut -d. -f1-4 <<< "${MANIFEST_VERSION}")
+          MANIFEST_BASE=$(cut -d. -f1-3 <<< "${MANIFEST_VERSION}")
           TOP_ENTRY=$(grep -m1 '^## ' "${CHANGELOG}" | sed -E 's/^## +//')
-          TOP_BASE=$(cut -d. -f1-4 <<< "${TOP_ENTRY}")
+          TOP_BASE=$(cut -d. -f1-3 <<< "${TOP_ENTRY}")
 
           echo "manifest version : ${MANIFEST_VERSION} (base ${MANIFEST_BASE})"
           echo "newest changelog : ${TOP_ENTRY} (base ${TOP_BASE})"
