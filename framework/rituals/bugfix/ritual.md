@@ -53,7 +53,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 ### 2. Bug report
 
 - `CONTRIBUTING.md` asks for an issue at `https://github.com/R00S/addon-tellstick-local/issues` before a change.
-- `Open: TellStick has no recorded rule for which issues are accepted or in what order they are worked.`
+- Roos decision (2026-12-30): A bug report is accepted when it states the version, the steps, what was expected and what happened. A hardware-only report the reporter can test is welcome. Reports missing the basics go back to the reporter once. Work issues in the order filed, unless Roos marks one urgent. Record the chosen issue number in the branch timeline.
 - Record the issue number in the branch timeline.
 
 ### 3. Find the cause
@@ -63,7 +63,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 - Never guess or invent when the information is in the repo or other documentation (`.github/copilot-instructions.md`, NEVER Fabricate Code).
 - Be honest about what is not known. Do not write a partial fix and present it as complete, add placeholder code, move on while the current task is broken, or leave syntax errors (`.github/copilot-instructions.md`, NEVER Fabricate Code).
 - Record each discovery, failed attempt and implemented fix in the branch timeline (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
-- `Open: TellStick has no recorded rule that names the source file, faulty line and reproduction as the cause-found test.`
+- Roos decision (2026-12-30): The cause is found when the branch timeline names the source file, the faulty line or function, and a reproduction that shows the bug before the fix and not after. Exception: an intermittent hardware bug may stand on logs plus the reporter's steps, and the timeline says so.
 
 ### 4. Fix the source of truth
 

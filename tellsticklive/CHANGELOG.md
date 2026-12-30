@@ -8,6 +8,23 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.5
+
+Recorded the bug-fix rules for accepted reports and for a found cause.
+No device behaviour changes.
+
+### Changed behaviour
+
+- **Bug report acceptance.** The local bug-fix ritual now records which
+  reports are accepted, when a report goes back to the reporter, and the
+  order issues are worked in.
+- **Cause-found test.** The local bug-fix ritual now records what the branch
+  timeline must name before the cause counts as found.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.4
 
 Updated the repo rituals and framework pointers to framework

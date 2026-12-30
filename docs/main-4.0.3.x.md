@@ -11,3 +11,7 @@
 ## Round 3, 2026-12-30, orchestrator
 
 - Updated the repo rituals and framework pointers to framework v0.1.11: added Philosophy pointers, synced the build and self-research rituals, added Resources sections and shared-list pointers, fixed old role labels, bumped both manifests to 4.0.4, and added the top 4.0.4 CHANGELOG section. Result: pass.
+
+## Round 4, 2026-12-30, orchestrator
+
+- Replaced the two `Open:` lines in `framework/rituals/bugfix/ritual.md` with the two Roos decisions of 2026-12-30 on accepted bug reports and the cause-found test. Checked the Gates and Flow sections: no change needed. Bumped both manifests to 4.0.5 and added the top 4.0.5 CHANGELOG section. Result: pass.
