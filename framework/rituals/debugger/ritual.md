@@ -42,11 +42,11 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 - Read the branch timeline first. Create it if it does not exist (`.github/copilot-instructions.md`, Branch Timeline Files).
 - Add one line for each discovery and failed attempt during the stint (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
-- Every stint ends with a branch timeline entry (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
+- End the stint per `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline.
 
 ### 2. Reproduce and stop when the cause is unclear
 
-- Reproduce the bug and write the exact step and what happens (`framework/roles/debugger.md`, Method).
+- Reproduce the bug (`framework/roles/debugger.md`, Method).
 - Read the source files and test likely causes at different depths, not only the first idea. Record each discovery and failed attempt in the branch timeline (`framework/roles/debugger.md`, Method; `.github/copilot-instructions.md`, NEVER Fabricate Code).
 - If the cause stays unclear, say so plainly and stop. Name what was ruled out and what could not be checked (`framework/roles/debugger.md`, Method; `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Ways of working item 6).
 

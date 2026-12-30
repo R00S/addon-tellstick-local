@@ -8,6 +8,20 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.6
+
+Removed copied global framework and role rules from the local docs.
+No device behaviour changes.
+
+### Changed behaviour
+
+- **Local docs.** The local docs now cite the global framework and role
+  files instead of copying their rules.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.5
 
 Recorded the bug-fix rules for accepted reports and for a found cause.

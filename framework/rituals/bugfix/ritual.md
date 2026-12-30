@@ -48,7 +48,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 - Every branch has a timeline file `docs/<branch-name>-<A.B.C.x>.md` (`.github/copilot-instructions.md`, Branch Timeline Files).
 - Read it FIRST before reading any other file or writing code. If it does not exist, CREATE it before doing anything else. After each discovery, failed attempt or implemented fix, UPDATE it. This prevents debug loops and lost discoveries (`.github/copilot-instructions.md`, Branch Timeline Files).
-- Every round adds one line: date, role, what was tried, the result, and why it failed or passed (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
+- Add one line per round (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
 
 ### 2. Bug report
 
