@@ -8,6 +8,22 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.4
+
+Updated the repo rituals and framework pointers to framework
+v0.1.11. No device behaviour changes.
+
+### Changed behaviour
+
+- **Ritual resources.** The local rituals now name the resources each
+  flow uses and point to the shared resource list.
+- **Framework pointers.** The repo now points to framework v0.1.11 and
+  its Philosophy file.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.3
 
 Finished the move to the global framework. No device behaviour changes.

@@ -1,7 +1,7 @@
 # Rituals
 
-- `build/`: copy of `framework/rituals/build.md` from `R00S/buffy-partnership` at v0.1.2.
-- `self-research/`: copy of `framework/rituals/self-research.md` from `R00S/buffy-partnership` at v0.1.2.
+- `build/`: copy of `framework/rituals/build.md` from `R00S/buffy-partnership` at v0.1.11.
+- `self-research/`: copy of `framework/rituals/self-research.md` from `R00S/buffy-partnership` at v0.1.11.
 - `bugfix/`: TellStick's own ritual.
 - `debugger/`: TellStick's own ritual.
 
