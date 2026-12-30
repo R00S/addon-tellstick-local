@@ -1,6 +1,6 @@
 # Agent notes
 
-First read the branch timeline file for the current branch: `docs/<branch-name>-<A.B.C.x>.md` (rule in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline). Then read the global framework `framework/FRAMEWORK.md` and `framework/PHILOSOPHY.md` in `R00S/buffy-partnership` at v0.1.11, then `REPO_FRAMEWORK.md`, then your role file in `R00S/buffy-partnership` at v0.1.11 (for example `framework/roles/orchestrator.md`).
+First read the branch timeline file for the current branch: `docs/<branch-name>-<A.B.C.x>.md` (rule in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Timeline). Then read the global framework `framework/FRAMEWORK.md` and `framework/PHILOSOPHY.md` in `R00S/buffy-partnership` at v0.1.12, then `REPO_FRAMEWORK.md`, then your role file in `R00S/buffy-partnership` at v0.1.12 (for example `framework/roles/orchestrator.md`).
 
 ## Version and release rules
 
@@ -12,7 +12,7 @@ The version is written in `custom_components/tellstick_local/manifest.json` (tha
 
 Every version bump adds a new `## <version>` section at the very top of `tellsticklive/CHANGELOG.md`, matching the version in `custom_components/tellstick_local/manifest.json`. Write for users: what changed, and what to do after updating. Engineering detail stays in `docs/<branch>-<version>.x.md`. Use `### New`, `### Fixed`, `### Changed behaviour` and `### After updating` under each version; newest first; lines 80 characters or less; no tables, images or HTML. `create-stable-release.yaml` publishes the top section as the GitHub release body, and `create-test-release.yaml` and `create-release.yaml` write a one-entry changelog into the dev-channel repository.
 
-The timeline file follows the first three segments, `docs/<branch>-<A.B.C>.x.md`. Patches in the same line append a section to the existing file; they never create a new one.
+Branch timeline files follow the global Timeline rule in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12: start a fresh file per version bump, and park the old one in `docs/old-branch-timelines/`.
 
 ## Release flow
 

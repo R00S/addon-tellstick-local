@@ -1,6 +1,6 @@
 # Repo framework
 
-Global framework: `framework/FRAMEWORK.md` and `framework/PHILOSOPHY.md` in `R00S/buffy-partnership` at v0.1.11.
+Global framework: `framework/FRAMEWORK.md` and `framework/PHILOSOPHY.md` in `R00S/buffy-partnership` at v0.1.12.
 
 TellStick Local additions only:
 

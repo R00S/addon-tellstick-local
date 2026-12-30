@@ -1,6 +1,6 @@
 # Debugger ritual
 
-Framework version: v0.1.11 from R00S/buffy-partnership.
+Framework version: v0.1.12 from R00S/buffy-partnership.
 
 Home: `addon-tellstick-local`.
 
@@ -41,18 +41,18 @@ The ball and socket side is strict; inside each role the work follows the pull.
 ### 1. Start and timeline
 
 - Read the branch timeline first. Create it if it does not exist (`.github/copilot-instructions.md`, Branch Timeline Files).
-- Add one line for each discovery and failed attempt during the stint (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
-- End the stint per `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline.
+- Add one line for each discovery and failed attempt during the stint (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Timeline).
+- End the stint per `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Timeline.
 
 ### 2. Reproduce and stop when the cause is unclear
 
 - Reproduce the bug (`framework/roles/debugger.md`, Method).
 - Read the source files and test likely causes at different depths, not only the first idea. Record each discovery and failed attempt in the branch timeline (`framework/roles/debugger.md`, Method; `.github/copilot-instructions.md`, NEVER Fabricate Code).
-- If the cause stays unclear, say so plainly and stop. Name what was ruled out and what could not be checked (`framework/roles/debugger.md`, Method; `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Ways of working item 6).
+- If the cause stays unclear, say so plainly and stop. Name what was ruled out and what could not be checked (`framework/roles/debugger.md`, Method; `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Ways of working item 6).
 
 ### 3. Hand off
 
-- Hand the bug to a fresh agent with the cause report and the branch timeline (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
+- Hand the bug to a fresh agent with the cause report and the branch timeline (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Timeline).
 - The Debugger edits no source file. If the cause is found, the fix goes back to the bug-fix flow (`framework/rituals/bugfix/ritual.md`).
 - The branch timeline names the source file, the faulty line and the reproduction when the cause is found (`framework/rituals/bugfix/ritual.md`).
 

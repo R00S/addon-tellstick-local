@@ -12,9 +12,9 @@
   (`4.0.2` -> `4.0.3` -> `4.0.4`), never by raising the first or second part on
   your own initiative. See `AGENTS.md` -> *Version and release rules* and the
   global framework `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at
-  v0.1.11. The same rule decides the timeline file: patches in one line append a
-  section to the existing `docs/<branch>-<A.B.C>.x.md` file, they do not start a
-  new file. Update the version in
+  v0.1.12. The timeline file follows the global Timeline rule in the same
+  framework file: start a fresh file per version bump, and park the old one in
+  `docs/old-branch-timelines/`. Update the version in
   `custom_components/tellstick_local/manifest.json`, the rootfs mirror
   `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json`, and add a
   `## <version>` section at the top of `tellsticklive/CHANGELOG.md`.

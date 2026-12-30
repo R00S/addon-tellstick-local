@@ -1,6 +1,6 @@
 # Build ritual
 
-Framework version: v0.1.11 from R00S/buffy-partnership.
+Framework version: v0.1.12 from R00S/buffy-partnership.
 
 The always-used structure for all coding work, the same way the self-research ritual is used for research.
 
@@ -82,7 +82,7 @@ Roos -> request -> Buffy and Roos -> agreed use-case file -> Planner -> spec -> 
 - Test descriptions and the test protocol are saved with the work (for example `test-protocol-<feature>.md` next to the spec and use cases). Buffy and the next Planner and Coder iteration can read them directly.
 - Essential Outline rule: see the use case format in `framework/roles/roos.md` and `framework/roles/orchestrator.md` and the Reviewer role in `framework/roles/reviewer.md` in `R00S/buffy-partnership`.
 - Upstream-ready code rules: see `BUILD_LOOP.md` section Upstream-ready code in `R00S/buffy-partnership`.
-- Use cases are locked once agreed; the shared rule is in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11.
+- Use cases are locked once agreed; the shared rule is in `framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12.
 - The build review file save place is open in Topic 58.
 - Briefs name the working folder, `framework/roles/<role>.md` and this ritual file, say what to ignore, and do not repeat their steps.
 

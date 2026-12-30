@@ -1,6 +1,6 @@
 # Bug-fix ritual
 
-Framework version: v0.1.11 from R00S/buffy-partnership.
+Framework version: v0.1.12 from R00S/buffy-partnership.
 
 Home: `addon-tellstick-local`.
 
@@ -48,7 +48,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 - Every branch has a timeline file `docs/<branch-name>-<A.B.C.x>.md` (`.github/copilot-instructions.md`, Branch Timeline Files).
 - Read it FIRST before reading any other file or writing code. If it does not exist, CREATE it before doing anything else. After each discovery, failed attempt or implemented fix, UPDATE it. This prevents debug loops and lost discoveries (`.github/copilot-instructions.md`, Branch Timeline Files).
-- Add one line per round (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
+- Add one line per round (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Timeline).
 
 ### 2. Bug report
 
@@ -62,7 +62,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 - Always read the source first. Open the actual source file where a method or property is defined, find the real name by reading the code, and copy the exact name. Do not generate names from patterns or assume a method exists (`.github/copilot-instructions.md`, NEVER Fabricate Code).
 - Never guess or invent when the information is in the repo or other documentation (`.github/copilot-instructions.md`, NEVER Fabricate Code).
 - Be honest about what is not known. Do not write a partial fix and present it as complete, add placeholder code, move on while the current task is broken, or leave syntax errors (`.github/copilot-instructions.md`, NEVER Fabricate Code).
-- Record each discovery, failed attempt and implemented fix in the branch timeline (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Timeline).
+- Record each discovery, failed attempt and implemented fix in the branch timeline (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Timeline).
 - Roos decision (2026-12-30): The cause is found when the branch timeline names the source file, the faulty line or function, and a reproduction that shows the bug before the fix and not after. Exception: an intermittent hardware bug may stand on logs plus the reporter's steps, and the timeline says so.
 
 ### 4. Fix the source of truth
@@ -75,7 +75,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 ### 5. Version and record
 
-- Versions use three parts, `A.B.C` (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Version numbers).
+- Versions use three parts, `A.B.C` (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Version numbers).
 - Bump the version in `custom_components/tellstick_local/manifest.json`, the rootfs mirror `tellsticklive/rootfs/usr/share/tellstick_local/manifest.json`, and add a new `## <version>` section at the top of `tellsticklive/CHANGELOG.md` (`AGENTS.md`, Version and release rules).
 - Never edit `tellsticklive/config.yaml` in a commit. It must name the last release whose images exist on every arch, and `deploy.yaml` writes it after a successful build (`AGENTS.md`, Version and release rules).
 - Add the fix to the branch timeline.
@@ -84,7 +84,7 @@ The ball and socket side is strict; inside each role the work follows the pull.
 
 - Create a test release from the branch using the Create Test Release workflow, or merge to the `dev` branch so `edge.yaml` builds `:dev` and `:edge` images (`AGENTS.md`, Release flow; `.github/copilot-instructions.md`, Hardware testing on real HAOS).
 - Install the app from this repository and the integration, restart Home Assistant, add the TellStick Local integration, and check the fixed behaviour (`.github/copilot-instructions.md`, Hardware testing on real HAOS).
-- Report the result honestly. If a step cannot be done, say so and stop (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.11, Ways of working item 6).
+- Report the result honestly. If a step cannot be done, say so and stop (`framework/FRAMEWORK.md` in `R00S/buffy-partnership` at v0.1.12, Ways of working item 6).
 
 ## Flow
 

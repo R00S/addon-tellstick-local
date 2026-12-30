@@ -8,6 +8,24 @@ belongs in `docs/`.
 Newest first. The newest `## ` heading matches the version in
 `custom_components/tellstick_local/manifest.json` (CI checks it).
 
+## 4.0.7
+
+Aligned the branch timeline rule with the global framework and rewrote the
+self-research ritual for this repo. No device behaviour changes.
+
+### Changed behaviour
+
+- **Timeline files.** Each version bump now starts a fresh branch timeline
+  file, and the old file moves to `docs/old-branch-timelines/`.
+- **Self-research ritual.** The ritual now uses this repo's issue tracker,
+  `docs/`, `CHORES.md` and `.github/copilot-instructions.md`.
+- **Framework pointers.** The repo now points to framework v0.1.12 and
+  its Philosophy file.
+
+### After updating
+
+Restart Home Assistant. Devices, codes and automations are unchanged.
+
 ## 4.0.6
 
 Removed copied global framework and role rules from the local docs.

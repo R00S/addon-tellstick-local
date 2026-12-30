@@ -66,7 +66,7 @@
 ████████████████████████████████████████████████████████████████████████████████
 ```
 
-This repo follows the global framework `framework/FRAMEWORK.md` and `framework/PHILOSOPHY.md` in `R00S/buffy-partnership` at v0.1.11. TellStick's own parts are in `REPO_FRAMEWORK.md`.
+This repo follows the global framework `framework/FRAMEWORK.md` and `framework/PHILOSOPHY.md` in `R00S/buffy-partnership` at v0.1.12. TellStick's own parts are in `REPO_FRAMEWORK.md`.
 
 ## Quick Commands
 
