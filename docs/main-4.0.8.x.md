@@ -11,3 +11,7 @@
 ## Round 2, 2026-12-30, coder, reviewer
 
 - Coder changed the debugger ritual Resources to list the branch timeline and source files, and changed the build ritual use-case example path to `docs/use-cases.md`. Fresh Reviewer round 2 checked the fix and all of U1-U6. Result: PASS. Why: the must-fix closed, no new findings, and every piece is in its approved home.
+
+## Record update, 2026-12-31, reviewer
+
+- Moved review protocol to `docs/test-protocol-tellstick-house-code-136.md` and recorded AC25 as PASS on real ZNet, carried from `docs/ac25-real-znet-2026-12-28.md` (2026-12-28), not rerun in this round. Round 4 verdict is now "PASS for AC1 to AC25". Result: recorded.
